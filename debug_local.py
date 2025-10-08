@@ -12,7 +12,7 @@ from pathlib import Path
 src_path = Path(__file__).parent / "src"
 sys.path.insert(0, str(src_path))
 
-# Load environment variables from debug.env.
+# Load environment variables from debug.env..
 from dotenv import load_dotenv
 
 load_dotenv("debug.env")
