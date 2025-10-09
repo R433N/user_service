@@ -16,6 +16,7 @@ class User(Base):
     __tablename__ = "users"
     name: Mapped[str] = mapped_column(String, primary_key=True)
     email: Mapped[str] = mapped_column(String, primary_key=False)
+    password: Mapped[str] = mapped_column(String, primary_key=False)
 
 
 class UserRepository:
@@ -26,10 +27,14 @@ class UserRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    async def create(self, name: str) -> User:
-        result = self.session.execute(insert(User), [{"name": name}])
+    async def create(self, name: str, email: str, password: str) -> User:
+        self.session.execute(
+            insert(User).values(name=name, email=email, password=password)
+        )
+
+        # result = self.session.execute(insert(User), [{"name": name}])
         self.session.commit()
-        return User(name=name)
+        return User(name=name, email=email, passwod=password)
 
     async def delete(self, name: str) -> None:
         user = await self.get_by_name(name)
@@ -59,8 +64,10 @@ class UserSchema(BaseModel):
     """
 
     name: str
+    email: str
+    password: str
 
     @classmethod
     def from_db_model(cls, user: User) -> "UserSchema":
         """Create a UserSchema from a User"""
-        return cls(name=user.name)
+        return cls(name=user.name, email=user.email, password=user.password)

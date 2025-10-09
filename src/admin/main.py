@@ -55,6 +55,20 @@ async def user_list(user_repo: UserRepository) -> None:
             "required": True,
             "align": "left",
         },
+        {
+            "name": "email",
+            "label": "Email",
+            "field": "email",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "password",
+            "label": "Password",
+            "field": "password",
+            "required": True,
+            "align": "left",
+        },
     ]
     table = ui.table(
         columns=columns, rows=users, row_key="name", on_select=toggle_delete_button
@@ -65,13 +79,19 @@ async def user_list(user_repo: UserRepository) -> None:
 @ui.page("/")
 async def index(user_repo: UserRepository = Depends(get_user_repository)):
     async def create() -> None:
-        await user_repo.create(name=name.value)
+        await user_repo.create(
+            name=name.value, email=email.value, password=password.value
+        )
         name.value = ""
+        email.value = ""
+        password.value = ""
         user_list.refresh()
 
     with ui.column().classes("mx-auto"):
         # tailwind
         with ui.row().classes("w-full items-center px-4"):
             name = ui.input(label="Name")
+            email = ui.input(label="Email")
+            password = ui.input(label="Password")
             ui.button(on_click=create, icon="add")
         await user_list(user_repo)
