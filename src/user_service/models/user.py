@@ -1,4 +1,4 @@
-from pydantic import BaseModel 
+from pydantic import BaseModel
 from sqlalchemy import select, insert, delete, String
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
@@ -6,12 +6,17 @@ from fastapi import Depends
 from shared.database import get_db
 
 Base = declarative_base()
+
+
 class User(Base):
     """
     User model used by SQLAlchemy to interact with the database. When you look up a user in the database, you will get an instance of this class back. This is the database's view of users.
     """
+
     __tablename__ = "users"
     name: Mapped[str] = mapped_column(String, primary_key=True)
+    email: Mapped[str] = mapped_column(String, primary_key=False)
+
 
 class UserRepository:
     """
@@ -43,6 +48,7 @@ class UserRepository:
         user = next((u for u in await self.get_all() if u.name == name), None)
         return user
 
+
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
     return UserRepository(db)
 
@@ -51,10 +57,10 @@ class UserSchema(BaseModel):
     """
     The application's view of users. This is how the API represents users (as opposed to how the database represents them).
     """
+
     name: str
 
     @classmethod
     def from_db_model(cls, user: User) -> "UserSchema":
         """Create a UserSchema from a User"""
         return cls(name=user.name)
-
