@@ -49,6 +49,13 @@ async def user_list(user_repo: UserRepository) -> None:
 
     columns = [
         {
+            "name": "user_id",
+            "label": "User_id",
+            "field": "user_id",
+            "required": True,
+            "align": "left",
+        },
+        {
             "name": "name",
             "label": "Name",
             "field": "name",
@@ -80,8 +87,12 @@ async def user_list(user_repo: UserRepository) -> None:
 async def index(user_repo: UserRepository = Depends(get_user_repository)):
     async def create() -> None:
         await user_repo.create(
-            name=name.value, email=email.value, password=password.value
+            user_id=user_id.value,
+            name=name.value,
+            email=email.value,
+            password=password.value,
         )
+        user_id.value = ""
         name.value = ""
         email.value = ""
         password.value = ""
@@ -90,6 +101,7 @@ async def index(user_repo: UserRepository = Depends(get_user_repository)):
     with ui.column().classes("mx-auto"):
         # tailwind
         with ui.row().classes("w-full items-center px-4"):
+            user_id = ui.input(label="ID")
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password")
