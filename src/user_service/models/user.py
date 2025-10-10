@@ -3,8 +3,22 @@ from sqlalchemy import select, insert, delete, String
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
+from pwdlib import PasswordHash
 
 Base = declarative_base()
+
+
+# 이게 교수가 준 password security webiste관련된거
+
+password_hash = PasswordHash.recommended()
+
+
+def get_password_hash(password):
+    return password_hash.hash(password)
+
+
+def verify_password(plain_password, hashed_password):
+    return password_hash.verify(plain_password, hashed_password)
 
 
 class User(Base):
@@ -13,10 +27,10 @@ class User(Base):
     """
 
     __tablename__ = "users"
-    name: Mapped[str] = mapped_column(String, primary_key=True)
-    email: Mapped[str] = mapped_column(String, primary_key=False)
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True, primary_key=False)
+    email: Mapped[str] = mapped_column(String, unique=False, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
-    user_id: Mapped[str] = mapped_column(String, primary_key=False)
 
 
 class UserRepository:
@@ -28,15 +42,16 @@ class UserRepository:
         self.session = session
 
     async def create(self, user_id: str, name: str, email: str, password: str) -> User:
+        hashed_password = get_password_hash(password)
         self.session.execute(
             insert(User).values(
-                user_id=user_id, name=name, email=email, password=password
+                user_id=user_id, name=name, email=email, password=hashed_password
             )
         )
 
         # result = self.session.execute(insert(User), [{"name": name}])
         self.session.commit()
-        return User(user_id=user_id, name=name, email=email, password=password)
+        return User(user_id=user_id, name=name, email=email, password=hashed_password)
 
     async def delete(self, name: str) -> None:
         user = await self.get_by_name(name)

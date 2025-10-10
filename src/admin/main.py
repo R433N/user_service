@@ -78,7 +78,7 @@ async def user_list(user_repo: UserRepository) -> None:
         },
     ]
     table = ui.table(
-        columns=columns, rows=users, row_key="name", on_select=toggle_delete_button
+        columns=columns, rows=users, row_key="user_id", on_select=toggle_delete_button
     )
     table.set_selection("multiple")
 

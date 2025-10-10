@@ -24,8 +24,6 @@ def upgrade() -> None:
     op.create_table(
         "users",
         sa.Column("name", sa.String()),
-        sa.Column("email", sa.String()),
-        sa.Column("password", sa.String()),
         sa.PrimaryKeyConstraint("name"),
     )
 
