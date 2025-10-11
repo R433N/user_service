@@ -22,7 +22,7 @@ async def create_user(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
-        new_user = await user_repo.create(user.name)
+        new_user = await user_repo.create(user.name, user.email, user.password)
         return {"user": UserSchema.from_db_model(new_user)}
     except IntegrityError as e:
         response.status_code = 409
