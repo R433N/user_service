@@ -23,8 +23,7 @@ def upgrade() -> None:
     """Upgrade schema."""
     op.create_table(
         "users",
-        sa.Column("name", sa.String()),
-        sa.PrimaryKeyConstraint("name"),
+        sa.Column("id", sa.String()),
     )
 
 

@@ -7,6 +7,8 @@ import logging
 
 from admin.main import ui
 from .models.user import UserRepository, UserSchema, get_user_repository
+from sqlalchemy import Column, Integer, String
+import uuid
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -37,9 +39,11 @@ async def list_users(user_repo: UserRepository = Depends(get_user_repository)):
     return {"users": users}
 
 
-@app.get("/users/{name}")
-async def get_user(name: str, user_repo: UserRepository = Depends(get_user_repository)):
-    user = await user_repo.get_by_name(name)
+# TODO: Change comment 이거 원래 name이였는데 user_id로 바꾸는거임
+@app.get("/users/{id}")
+async def get_user(id: str, user_repo: UserRepository = Depends(get_user_repository)):
+    # TODO: Add comment
+    user = await user_repo.get_by_user_id(id)
     return {"user": user}
 
 
