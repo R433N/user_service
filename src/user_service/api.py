@@ -36,6 +36,8 @@ async def list_users(user_repo: UserRepository = Depends(get_user_repository)):
     users = []
     for model in user_models:
         users.append(UserSchema.from_db_model(model))
+    for user in users:
+        user.password = "Unable to observe"
     return {"users": users}
 
 
@@ -44,6 +46,7 @@ async def list_users(user_repo: UserRepository = Depends(get_user_repository)):
 async def get_user(id: str, user_repo: UserRepository = Depends(get_user_repository)):
     # TODO: Add comment
     user = await user_repo.get_by_user_id(id)
+    user.password = "Unable to observe"
     return {"user": user}
 
 

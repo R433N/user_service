@@ -80,7 +80,7 @@ class UserRepository:
 
     async def get_by_user_id(self, id: uuid) -> User:
         """Get user by name"""
-        user = next((u for u in await self.get_all() if u.id == id), None)
+        user = next((u for u in await self.get_all() if str(u.id) == id), None)
         return user
 
 
