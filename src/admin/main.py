@@ -71,13 +71,6 @@ async def user_list(user_repo: UserRepository) -> None:
             "required": True,
             "align": "left",
         },
-        # {
-        #     "name": "password",
-        #     "label": "Password",
-        #     "field": "password",
-        #     "required": True,
-        #     "align": "left",
-        # },
     ]
     table = ui.table(
         columns=columns, rows=users, row_key="id", on_select=toggle_delete_button

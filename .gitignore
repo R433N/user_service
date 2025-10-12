@@ -1,4 +1,0 @@
-*.env
-__pycache__
-launch.json
-debug_local.py

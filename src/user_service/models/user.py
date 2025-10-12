@@ -42,7 +42,6 @@ class UserRepository:
         self.session = session
 
     async def create(self, name: str, email: str, password: str) -> User:
-        # 이거 reference쓰기
         try:
             if is_valid_email(email) != True:
                 raise Exception(f"{email} is an invalid email format. Try again")
@@ -55,7 +54,7 @@ class UserRepository:
                 )
             )
 
-            # result = self.session.execute(insert(User), [{"name": name}])
+            # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(id=user_id, name=name, email=email, password=hashed_password)
         except Exception as e:

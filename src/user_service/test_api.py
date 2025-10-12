@@ -3,8 +3,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
-
-from .models.user import Base, User, UserRepository, get_user_repository
+from user_service.password import Password
+from .models.user import Base, User, UserOut, UserRepository, get_user_repository
+import uuid
+from uuid import uuid4
 
 from .api import app
 
@@ -40,31 +42,77 @@ def client(repo):
 
 @pytest.fixture(scope="function")
 def created_user(session):
-    user_data = {"name": "foo"}
-    session.execute(text("INSERT INTO users (name) VALUES (:name)"), user_data)
+    user_data = {
+        "id": str(uuid4()),
+        "name": "foo",
+        "email": "foo@gmail.com",
+        "password": Password.get_password_hash("123"),
+    }
+    session.execute(
+        text(
+            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, :password)"
+        ),
+        user_data,
+    )
+    session.commit()
+    return user_data
+
+
+@pytest.fixture(scope="function")
+def created_user(session):
+    user_data = {
+        "id": str(uuid4()),
+        "name": "foo",
+        "email": "foo@gmail.com",
+    }
+    session.execute(
+        text(
+            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, '1234')"
+        ),
+        user_data,
+    )
     session.commit()
     return user_data
 
 
 def test_read_user(client, created_user):
-    response = client.get("/users/foo")
+    # arrange
+    uid = created_user["id"]
+
+    # act
+    response = client.get(f"/users/{uid}")
+    # assert
     assert response.status_code == 200
     assert response.json() == {"user": created_user}
 
 
 def test_create_user(client):
+    # arrange
+    name = "foobar"
+    email = "foobar@gmail.com"
+    password = "1234"
+    # act
     response = client.post(
-        "/users/",
-        json={"name": "foobar"},
+        "/users/", json={f"name": name, "email": email, "password": password}
     )
+    id = response.json()["user"]["id"]
+    # assert
     assert response.status_code == 201
-    assert response.json() == {"user": {"name": "foobar"}}
+    assert response.json() == {"user": {"id": id, "name": name, "email": email}}
 
 
 def test_create_existing_user(client, created_user):
-    response = client.post(
-        "/users/",
-        json=created_user,
+    # arrange
+    name = "foobar"
+    email = "foobar@gmail.com"
+    password = "1234"
+    # act
+    first_response = client.post(
+        "/users/", json={f"name": name, "email": email, "password": password}
     )
-    assert response.status_code == 409
-    assert response.json() == {"detail": "Item already exists"}
+    second_response = client.post(
+        "/users/", json={f"name": name, "email": email, "password": password}
+    )
+    # assert
+    assert second_response.status_code == 409
+    assert second_response.json() == {"detail": "Item already exists"}
