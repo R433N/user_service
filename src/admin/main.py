@@ -1,10 +1,6 @@
-import random
 from fastapi import Depends
 from nicegui import ui
-from pydantic import parse_obj_as
-from contextlib import contextmanager
 import logging
-import copy
 
 
 from user_service.models.user import UserRepository, UserSchema, get_user_repository
@@ -22,7 +18,7 @@ async def user_list(user_repo: UserRepository) -> None:
 
     ui.label("All Users")
 
-    selected = []
+    """selected = []"""
     async def delete():
         global selected
         for user in selected:
