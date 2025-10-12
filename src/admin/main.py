@@ -25,7 +25,7 @@ async def user_list(user_repo: UserRepository) -> None:
 
     ui.label("All Users")
 
-    selected = []
+    '''selected = []'''
 
     async def delete():
         global selected
