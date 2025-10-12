@@ -1,3 +1,4 @@
+---
 name: CI_Test
 
 on:
@@ -5,14 +6,11 @@ on:
   push:
     branches:
       - main
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: 
-      image: python:3.9
-    steps:
 
+    steps:
       - name: checkout code
         uses: actions/checkout@v3
 
@@ -33,4 +31,3 @@ jobs:
       - name: run tests (pytest)
         run: |
           pytest
-    
