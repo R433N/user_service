@@ -10,7 +10,8 @@ import copy
 from user_service.models.user import UserRepository, UserSchema, get_user_repository
 
 
-logger = logging.getLogger('uvicorn.error')
+logger = logging.getLogger("uvicorn.error")
+
 
 @ui.refreshable
 async def user_list(user_repo: UserRepository) -> None:
@@ -22,20 +23,22 @@ async def user_list(user_repo: UserRepository) -> None:
 
     ui.label("All Users")
 
-    selected = []
+    '''selected = []'''
+
     async def delete():
         global selected
         for user in selected:
-            result = await user_repo.delete(user['name'])
+            result = await user_repo.delete(user["name"])
             if result.rowcount > 0:
                 ui.notify(f"Deleted user '{user['name']}'")
             else:
                 ui.notify(f"Unable to delete user `{user['name']}'")
             # have to refresh to see updates???
 
-    button = ui.button(on_click=delete, icon='delete')
+    button = ui.button(on_click=delete, icon="delete")
 
     button.disable()
+
     def toggle_delete_button(e):
         global selected
         selected = e.selection
@@ -44,12 +47,19 @@ async def user_list(user_repo: UserRepository) -> None:
         else:
             button.disable()
 
-
-    columns = [{'name': 'name', 'label': 'Name', 'field': 'name', 'required': True, 'align': 'left'}]
-    table = ui.table(columns=columns, rows=users,
-                     row_key='name',
-                     on_select=toggle_delete_button)
-    table.set_selection('multiple')
+    columns = [
+        {
+            "name": "name",
+            "label": "Name",
+            "field": "name",
+            "required": True,
+            "align": "left",
+        },
+    ]
+    table = ui.table(
+        columns=columns, rows=users, row_key="name", on_select=toggle_delete_button
+    )
+    table.set_selection("multiple")
 
 
 @ui.page("/")
@@ -59,10 +69,9 @@ async def index(user_repo: UserRepository = Depends(get_user_repository)):
         name.value = ""
         user_list.refresh()
 
-    with ui.column().classes('mx-auto'):
+    with ui.column().classes("mx-auto"):
         # tailwind
-        with ui.row().classes('w-full items-center px-4'):
-            name = ui.input(label='Name')
-            ui.button(on_click=create, icon='add')
+        with ui.row().classes("w-full items-center px-4"):
+            name = ui.input(label="Name")
+            ui.button(on_click=create, icon="add")
         await user_list(user_repo)
-
