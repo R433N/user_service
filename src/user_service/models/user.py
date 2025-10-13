@@ -22,10 +22,10 @@ class UserRepository:
         self.session = session
 
     async def create(self, name: str) -> User:
-        result = self.session.execute(insert(User), [{"name": name}])
-        self.session.execute(result)
-        self.session.commit()
-        return User(name=name)
+        stmt = insert(User).values(name=name).returning(User)
+        result = await self.session.execute(stmt)
+        await self.session.commit()
+        return result.scalar_one()
 
     async def delete(self, name: str) -> None:
         user = await self.get_by_name(name)
