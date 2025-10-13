@@ -9,6 +9,7 @@ from user_service.models.user import UserRepository, UserOut, get_user_repositor
 
 
 logger = logging.getLogger("uvicorn.error")
+admin_password = "1234"
 
 
 @ui.refreshable
