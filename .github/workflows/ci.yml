@@ -32,7 +32,7 @@ jobs:
 
       - name: run tests (pytest)
         env:
-          PYTHONPATH: .
+          PYTHONPATH: src
           DATABASE_HOST: localhost
           DATABASE_USER: test
           DATABASE_PASSWORD: test
