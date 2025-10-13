@@ -24,19 +24,36 @@ async def user_list(user_repo: UserRepository) -> None:
 
     """selected = []"""
 
+    # This function pops up a UI, which asking an admin_password to confirm
     async def show_admin_password_dialog():
-        # test popup
         with ui.dialog() as dialog, ui.card():
-            password = ui.input("Password: ")
-            ui.button("Close", on_click=dialog.close)
+            # put a value into the variable
+            password = ui.input(
+                label="Password", password=True, placeholder="password: "
+            )
+            # use "with" to provide a dialog
+            with ui.row():
+                ui.button("Confirm", on_click=lambda: dialog.submit(password.value))
+                ui.button("Cancel", on_click=lambda: dialog.submit(None))
+        dialog.open()
+        # assign the password to result
         result = await dialog
-        dialog.open
-        ui.button("Open a dialog", on_click=dialog.open)
 
+        if result == None:
+            ui.notify("Cancel")
+            return False
+        elif result == admin_password:
+            return True
+        elif result != admin_password:
+            ui.notify("Your password is incorrect")
+            return False
+
+    # This function does not delete the user if an admin insert an incorrect admin_password
     async def delete():
         global selected
-        # await show_admin_password_dialog()
-        # ui.run()
+        password_validation = await show_admin_password_dialog()
+        if password_validation == False:
+            return
 
         for user in selected:
             result = await user_repo.delete(user["id"])
@@ -58,6 +75,7 @@ async def user_list(user_repo: UserRepository) -> None:
         else:
             button.disable()
 
+    # Add id and email columns
     columns = [
         {
             "name": "id",
