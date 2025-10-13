@@ -31,4 +31,5 @@ jobs:
 
       - name: run tests (pytest)
         run: |
+          export PYTHONPATH=$(pwd)
           pytest
