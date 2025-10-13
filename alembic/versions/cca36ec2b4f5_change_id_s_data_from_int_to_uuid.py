@@ -10,9 +10,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-import uuid
-from sqlalchemy.dialects import postgresql
-from sqlalchemy.dialects.postgresql import UUID
+
 
 # revision identifiers, used by Alembic.
 revision: str = "cca36ec2b4f5"
