@@ -3,7 +3,7 @@ from nicegui import ui
 import logging
 
 
-from pydantic import BaseModel, EmailStr
+
 
 from user_service.models.user import UserRepository, UserOut, get_user_repository
 
@@ -27,9 +27,9 @@ async def user_list(user_repo: UserRepository) -> None:
     async def show_admin_password_dialog():
         # test popup
         with ui.dialog() as dialog, ui.card():
-            password = ui.input("Password: ")
+            _password = ui.input("Password: ")
             ui.button("Close", on_click=dialog.close)
-        result = await dialog
+        _result = await dialog
         dialog.open
         ui.button("Open a dialog", on_click=dialog.open)
 
