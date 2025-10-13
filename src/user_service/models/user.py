@@ -23,6 +23,7 @@ class UserRepository:
 
     async def create(self, name: str) -> User:
         result = self.session.execute(insert(User), [{"name": name}])
+        self.session.execute(result)
         self.session.commit()
         return User(name=name)
 
@@ -30,6 +31,7 @@ class UserRepository:
         user = await self.get_by_name(name)
         stmt = delete(User).where(User.name == name)
         result = self.session.execute(stmt)
+        self.session.delete(user)
         self.session.commit()
         return result
 

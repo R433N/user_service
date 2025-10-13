@@ -7,13 +7,14 @@ Run this instead of the Docker container for local debugging.
 import os
 import sys
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Add the src directory to Python path
 src_path = Path(__file__).parent / "src"
 sys.path.insert(0, str(src_path))
 
 # Load environment variables from debug.env...
-from dotenv import load_dotenv
+
 
 load_dotenv("debug.env")
 
