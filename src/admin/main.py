@@ -1,10 +1,6 @@
-import random
 from fastapi import Depends
 from nicegui import ui
-from pydantic import parse_obj_as
-from contextlib import contextmanager
 import logging
-import copy
 
 
 from pydantic import BaseModel, EmailStr
@@ -25,10 +21,22 @@ async def user_list(user_repo: UserRepository) -> None:
 
     ui.label("All Users")
 
-    '''selected = []'''
+    """selected = []"""
+
+    async def show_admin_password_dialog():
+        # test popup
+        with ui.dialog() as dialog, ui.card():
+            password = ui.input("Password: ")
+            ui.button("Close", on_click=dialog.close)
+        result = await dialog
+        dialog.open
+        ui.button("Open a dialog", on_click=dialog.open)
 
     async def delete():
         global selected
+        # await show_admin_password_dialog()
+        # ui.run()
+
         for user in selected:
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:

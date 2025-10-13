@@ -1,8 +1,5 @@
-from typing import List
 from fastapi import FastAPI, Depends, Response
-from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from pydantic import TypeAdapter
 import logging
 
 from admin.main import ui
@@ -38,14 +35,20 @@ async def list_users(user_repo: UserRepository = Depends(get_user_repository)):
         users.append(UserOut.from_db_model(model))
     return {"users": users}
 
+
 @app.post("/users/delete")
-async def delete_user(user: UserSchema, response: Response, user_repo: UserRepository = Depends(get_user_repository)):
+async def delete_user(
+    user: UserSchema,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
     deleted = await user_repo.delete(user.name)
     if deleted:
         return {"detail": f"User '{user.name}' deleted successfully"}
     else:
         response.status_code = 404
         return {"detail": f"User '{user.name}' not found"}
+
 
 # change from "/users/{name}" to "/users/{id}"
 @app.get("/users/{id}")

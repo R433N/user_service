@@ -4,8 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
 from user_service.password import Password
-from .models.user import Base, User, UserOut, UserRepository, get_user_repository
-import uuid
+from .models.user import Base, UserOut, UserRepository, get_user_repository
 from uuid import uuid4
 
 from .api import app
