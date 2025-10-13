@@ -32,8 +32,9 @@ jobs:
 
       - name: run tests (pytest)
         env:
+          PYTHONPATH: .
           DATABASE_HOST: localhost
           DATABASE_USER: test
           DATABASE_PASSWORD: test
         run: |
-          PYTHONPATH=. pytest
+          pytest
