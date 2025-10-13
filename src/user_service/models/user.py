@@ -1,5 +1,5 @@
 from pydantic import BaseModel 
-from sqlalchemy import select, insert, delete, String
+from sqlalchemy import select, delete, String
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 
@@ -28,7 +28,7 @@ class UserRepository:
         return User(name=name)
 
     async def delete(self, name: str) -> None:
-        user = await self.get_by_name(name)
+        """user = await self.get_by_name(name)"""
         stmt = delete(User).where(User.name == name)
         result = self.session.execute(stmt)
         self.session.delete(user)

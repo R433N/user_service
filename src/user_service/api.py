@@ -32,6 +32,14 @@ async def get_user(name: str, user_repo: UserRepository = Depends(get_user_repos
     user = await user_repo.get_by_name(name)
     return {"user": user}
 
+@app.post("/users/delete")
+async def delete_user(user: UserSchema, response: Response, user_repo: UserRepository = Depends(get_user_repository)):
+    deleted = await user_repo.delete(user.name)
+    if deleted:
+        return {"detail": f"User '{user.name}' deleted successfully"}
+    else:
+        response.status_code = 404
+        return {"detail": f"User '{user.name}' not found"}
 
 ui.run_with(app,
             mount_path="/admin",
