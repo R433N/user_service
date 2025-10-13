@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
 from user_service.password import Password
-from .models.user import Base, UserOut, UserRepository, get_user_repository
+from .models.user import Base, UserRepository, get_user_repository
 from uuid import uuid4
 
 from .api import app
@@ -57,22 +57,6 @@ def created_user(session):
     return user_data
 
 
-@pytest.fixture(scope="function")
-def created_user(session):
-    user_data = {
-        "id": str(uuid4()),
-        "name": "foo",
-        "email": "foo@gmail.com",
-    }
-    session.execute(
-        text(
-            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, '1234')"
-        ),
-        user_data,
-    )
-    session.commit()
-    return user_data
-
 
 def test_read_user(client, created_user):
     # arrange
@@ -82,7 +66,8 @@ def test_read_user(client, created_user):
     response = client.get(f"/users/{uid}")
     # assert
     assert response.status_code == 200
-    assert response.json() == {"user": created_user}
+    expected_user = {"id": created_user["id"], "name": created_user["name"], "email": created_user["email"]}
+    assert response.json() == {"user": expected_user}
 
 
 def test_create_user(client):
@@ -92,7 +77,7 @@ def test_create_user(client):
     password = "1234"
     # act
     response = client.post(
-        "/users/", json={f"name": name, "email": email, "password": password}
+        "/users/", json={"name": name, "email": email, "password": password}
     )
     id = response.json()["user"]["id"]
     # assert
@@ -106,11 +91,11 @@ def test_create_existing_user(client, created_user):
     email = "foobar@gmail.com"
     password = "1234"
     # act
-    first_response = client.post(
-        "/users/", json={f"name": name, "email": email, "password": password}
+    _first_response = client.post(
+        "/users/", json={"name": name, "email": email, "password": password}
     )
     second_response = client.post(
-        "/users/", json={f"name": name, "email": email, "password": password}
+        "/users/", json={"name": name, "email": email, "password": password}
     )
     # assert
     assert second_response.status_code == 409
