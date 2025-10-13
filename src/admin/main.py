@@ -25,41 +25,9 @@ async def user_list(user_repo: UserRepository) -> None:
 
     """selected = []"""
 
-    # This function pops up a UI, which asking an admin_password to confirm
-    async def show_admin_password_dialog():
-        with ui.dialog() as dialog, ui.card():
-            # put a value into the variable
-            password = ui.input(
-                label="Password", password=True, placeholder="password: "
-            )
-            # use "with" to provide a dialog
-            with ui.row():
-                ui.button("Confirm", on_click=lambda: dialog.submit(password.value))
-                ui.button("Cancel", on_click=lambda: dialog.submit(None))
-        dialog.open()
-        # assign the password to result
-        result = await dialog
-
-        # enable the system to connect to .env file
-        load_dotenv()
-
-        # compares the password an admin inserted with the admin_password from .env file
-        if result == None:
-            ui.notify("Cancel")
-            return False
-        elif result == os.getenv("admin_password"):
-            return True
-        elif result != os.getenv("admin_password"):
-            ui.notify("Your password is incorrect")
-            return False
-
     # This function does not delete the user if an admin insert an incorrect admin_password
     async def delete():
         global selected
-        password_validation = await show_admin_password_dialog()
-        if password_validation == False:
-            return
-
         for user in selected:
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
