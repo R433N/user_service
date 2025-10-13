@@ -1,3 +1,4 @@
+---
 name: CI_Test
 
 on:
@@ -5,30 +6,30 @@ on:
   push:
     branches:
       - main
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: checkout code
         uses: actions/checkout@v3
-        
+
       - name: set up python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.13'
-          
+          python-version: 3.13
+
       - name: install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest ruff pytest-cov
-          pip install fastapi sqlalchemy alembic psycopg2-binary pydantic
+          pip install pytest ruff
+          pip install pytest fastapi uvicorn requests httpx sqlalchemy alembic psycopg2-binary python-dotenv shared
           
+
       - name: run linting (ruff)
         run: |
           ruff check .
-          
+
       - name: run tests (pytest)
         env:
           DATABASE_HOST: localhost
