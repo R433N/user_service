@@ -1,6 +1,8 @@
 from fastapi import Depends
 from nicegui import ui
 import logging
+import os
+from dotenv import load_dotenv
 
 
 from pydantic import BaseModel, EmailStr
@@ -9,7 +11,6 @@ from user_service.models.user import UserRepository, UserOut, get_user_repositor
 
 
 logger = logging.getLogger("uvicorn.error")
-admin_password = "1234"
 
 
 @ui.refreshable
@@ -39,12 +40,16 @@ async def user_list(user_repo: UserRepository) -> None:
         # assign the password to result
         result = await dialog
 
+        # enable the system to connect to .env file
+        load_dotenv()
+
+        # compares the password an admin inserted with the admin_password from .env file
         if result == None:
             ui.notify("Cancel")
             return False
-        elif result == admin_password:
+        elif result == os.getenv("admin_password"):
             return True
-        elif result != admin_password:
+        elif result != os.getenv("admin_password"):
             ui.notify("Your password is incorrect")
             return False
 
