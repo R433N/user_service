@@ -23,7 +23,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pytest ruff
-          pip install pytest fastapi requests uvicorn
+          pip install pytest fastapi uvicorn requests httpx
 
       - name: run linting (ruff)
         run: |
