@@ -23,9 +23,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pytest ruff
-          pip install e .
+          pip install -e .
+          pip install httpx pytest pytest-cov ruff 
           
-
       - name: run linting (ruff)
         run: |
           ruff check .

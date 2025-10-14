@@ -2,7 +2,7 @@ services:
   db:
     image: postgres
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER}" ]
       interval: 10s
       retries: 5
       start_period: 30s
@@ -31,6 +31,7 @@ services:
         - action: sync+restart
           path: ./
           target: /app/
+  
 
 volumes:
   postgres_data: # Defines the named volume for data persistence
