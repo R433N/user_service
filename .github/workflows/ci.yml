@@ -26,7 +26,6 @@ jobs:
           pip install -e .
           pip install httpx pytest pytest-cov ruff 
           
-
       - name: run linting (ruff)
         run: |
           ruff check .
