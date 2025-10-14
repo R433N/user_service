@@ -1,9 +1,3 @@
-
-
-
-
-
-
 from user_service.password import Password
 
 

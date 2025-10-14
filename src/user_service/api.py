@@ -6,7 +6,6 @@ from admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
 
 
-
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 

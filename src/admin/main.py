@@ -2,14 +2,13 @@ from fastapi import Depends
 from nicegui import ui
 import logging
 
-
+# from dotenv import load_dotenv
 
 
 from user_service.models.user import UserRepository, UserOut, get_user_repository
 
 
 logger = logging.getLogger("uvicorn.error")
-admin_password = "1234"
 
 
 @ui.refreshable
@@ -24,20 +23,8 @@ async def user_list(user_repo: UserRepository) -> None:
 
     """selected = []"""
 
-    async def show_admin_password_dialog():
-        # test popup
-        with ui.dialog() as dialog, ui.card():
-            _password = ui.input("Password: ")
-            ui.button("Close", on_click=dialog.close)
-        _result = await dialog
-        dialog.open
-        ui.button("Open a dialog", on_click=dialog.open)
-
     async def delete():
         global selected
-        # await show_admin_password_dialog()
-        # ui.run()
-
         for user in selected:
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
@@ -58,6 +45,7 @@ async def user_list(user_repo: UserRepository) -> None:
         else:
             button.disable()
 
+    # Add id and email columns
     columns = [
         {
             "name": "id",

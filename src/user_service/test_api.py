@@ -3,7 +3,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
-from user_service.password import Password
 from .models.user import Base, UserRepository, get_user_repository
 from uuid import uuid4
 
@@ -45,11 +44,10 @@ def created_user(session):
         "id": str(uuid4()),
         "name": "foo",
         "email": "foo@gmail.com",
-        "password": Password.get_password_hash("123"),
     }
     session.execute(
         text(
-            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, :password)"
+            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, '1234')"
         ),
         user_data,
     )
@@ -57,16 +55,18 @@ def created_user(session):
     return user_data
 
 
-
 def test_read_user(client, created_user):
     # arrange
     uid = created_user["id"]
-
     # act
     response = client.get(f"/users/{uid}")
     # assert
     assert response.status_code == 200
-    expected_user = {"id": created_user["id"], "name": created_user["name"], "email": created_user["email"]}
+    expected_user = {
+        "id": created_user["id"],
+        "name": created_user["name"],
+        "email": created_user["email"],
+    }
     assert response.json() == {"user": expected_user}
 
 
@@ -85,15 +85,13 @@ def test_create_user(client):
     assert response.json() == {"user": {"id": id, "name": name, "email": email}}
 
 
-def test_create_existing_user(client, created_user):
+def test_create_existing_user(client):
     # arrange
     name = "foobar"
     email = "foobar@gmail.com"
     password = "1234"
     # act
-    _first_response = client.post(
-        "/users/", json={"name": name, "email": email, "password": password}
-    )
+    client.post("/users/", json={"name": name, "email": email, "password": password})
     second_response = client.post(
         "/users/", json={"name": name, "email": email, "password": password}
     )
