@@ -3,7 +3,6 @@ from nicegui import ui
 import logging
 import os
 from dotenv import load_dotenv
-from pydantic import BaseModel, EmailStr
 from user_service.models.user import UserRepository, UserOut, get_user_repository
 
 logger = logging.getLogger("uvicorn.error")
@@ -39,7 +38,7 @@ async def user_list(user_repo: UserRepository) -> None:
         load_dotenv()
 
         # compares the password an admin inserted with the admin_password from .env file
-        if result == None:
+        if result is None:
             ui.notify("Cancel")
             return False
         elif result == os.getenv("admin_password"):
@@ -52,7 +51,7 @@ async def user_list(user_repo: UserRepository) -> None:
     async def delete():
         global selected
         password_validation = await show_admin_password_dialog()
-        if password_validation == False:
+        if not password_validation:
             return
 
         for user in selected:
