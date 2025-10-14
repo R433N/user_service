@@ -60,7 +60,7 @@ def test_read_user(client, created_user):
     uid = created_user["id"]
 
     # act
-    response = client.get(f"/users/{uid}")
+    response = client.get("/users/{uid}")
     # assert
     assert response.status_code == 200
     expected_user = {
@@ -92,7 +92,7 @@ def test_create_existing_user(client):
     email = "foobar@gmail.com"
     password = "1234"
     # act
-    client.post("/users/", json={f"name": name, "email": email, "password": password})
+    client.post("/users/", json={"name": name, "email": email, "password": password})
     second_response = client.post(
         "/users/", json={"name": name, "email": email, "password": password}
     )
