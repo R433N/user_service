@@ -1,9 +1,4 @@
 from fastapi import FastAPI, Depends, Response
-<<<<<<< HEAD
-from sqlalchemy.exc import IntegrityError
-=======
-
->>>>>>> main
 import logging
 
 from admin.main import ui
@@ -21,15 +16,9 @@ async def create_user(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
-<<<<<<< HEAD
-        new_user = await user_repo.create(user.name)
-        return {"user": UserSchema.from_db_model(new_user)}
-    except IntegrityError:
-=======
         new_user = await user_repo.create(user.name, user.email, user.password)
         return {"user": UserOut.from_db_model(new_user)}
     except Exception:
->>>>>>> main
         response.status_code = 409
         return {"detail": "Item already exists"}
 
