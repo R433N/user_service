@@ -58,9 +58,8 @@ def created_user(session):
 def test_read_user(client, created_user):
     # arrange
     uid = created_user["id"]
-
     # act
-    response = client.get("/users/{uid}")
+    response = client.get(f"/users/{uid}")
     # assert
     assert response.status_code == 200
     expected_user = {

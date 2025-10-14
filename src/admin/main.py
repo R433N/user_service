@@ -23,15 +23,6 @@ async def user_list(user_repo: UserRepository) -> None:
 
     """selected = []"""
 
-    async def show_admin_password_dialog():
-        # test popup
-        with ui.dialog() as dialog, ui.card():
-            password = ui.input("Password: ")
-            ui.button("Close", on_click=dialog.close)
-        result = await dialog
-        dialog.open
-        ui.button("Open a dialog", on_click=dialog.open)
-
     async def delete():
         global selected
         for user in selected:
