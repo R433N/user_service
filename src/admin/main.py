@@ -1,11 +1,9 @@
 from fastapi import Depends
 from nicegui import ui
 import logging
-import os
-from dotenv import load_dotenv
 
+# from dotenv import load_dotenv
 
-from pydantic import BaseModel, EmailStr
 
 from user_service.models.user import UserRepository, UserOut, get_user_repository
 

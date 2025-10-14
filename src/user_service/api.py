@@ -1,11 +1,10 @@
 from fastapi import FastAPI, Depends, Response
-from sqlalchemy.exc import IntegrityError
+
+# from sqlalchemy.exc import IntegrityError
 import logging
 
 from admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
-from sqlalchemy import Column, Integer, String
-from uuid import uuid4
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -21,7 +20,7 @@ async def create_user(
     try:
         new_user = await user_repo.create(user.name, user.email, user.password)
         return {"user": UserOut.from_db_model(new_user)}
-    except Exception as e:
+    except Exception:
         response.status_code = 409
         return {"detail": "Item already exists"}
 

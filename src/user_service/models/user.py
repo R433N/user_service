@@ -1,12 +1,9 @@
-from pydantic import BaseModel
 from sqlalchemy import String, select, insert, delete, Column, UUID
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
-from pwdlib import PasswordHash
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
-from sqlalchemy import Column, Integer, String
 import re
 from nicegui import ui
 
@@ -46,7 +43,7 @@ class UserRepository:
     # call a user if a client inserts a proper form of email
     async def create(self, name: str, email: str, password: str) -> User:
         try:
-            if is_valid_email(email) != True:
+            if not is_valid_email(email):
                 raise Exception(f"{email} is an invalid email format. Try again")
 
             user_id = uuid.uuid4()

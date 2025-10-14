@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
 from user_service.password import Password
-from .models.user import Base, UserOut, UserRepository, get_user_repository
+from .models.user import Base, UserRepository, get_user_repository
 from uuid import uuid4
 
 from .api import app
@@ -45,24 +45,6 @@ def created_user(session):
         "id": str(uuid4()),
         "name": "foo",
         "email": "foo@gmail.com",
-        "password": Password.get_password_hash("123"),
-    }
-    session.execute(
-        text(
-            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, :password)"
-        ),
-        user_data,
-    )
-    session.commit()
-    return user_data
-
-
-@pytest.fixture(scope="function")
-def created_user(session):
-    user_data = {
-        "id": str(uuid4()),
-        "name": "foo",
-        "email": "foo@gmail.com",
     }
     session.execute(
         text(
@@ -79,7 +61,7 @@ def test_read_user(client, created_user):
     uid = created_user["id"]
 
     # act
-    response = client.get("/users/{uid}")
+    response = client.get(f"/users/{uid}")
     # assert
     assert response.status_code == 200
     assert response.json() == {"user": created_user}
@@ -106,9 +88,7 @@ def test_create_existing_user(client, created_user):
     email = "foobar@gmail.com"
     password = "1234"
     # act
-    first_response = client.post(
-        "/users/", json={"name": name, "email": email, "password": password}
-    )
+    client.post("/users/", json={"name": name, "email": email, "password": password})
     second_response = client.post(
         "/users/", json={"name": name, "email": email, "password": password}
     )
