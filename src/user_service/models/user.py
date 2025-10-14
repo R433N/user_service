@@ -1,9 +1,4 @@
-<<<<<<< HEAD
-from pydantic import BaseModel 
-from sqlalchemy import select, delete, String
-=======
 from sqlalchemy import String, select, insert, delete, Column, UUID
->>>>>>> main
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
@@ -80,7 +75,6 @@ class UserRepository:
         # user = await self.get_by_name(user_id)
         stmt = delete(User).where(User.id == id)
         result = self.session.execute(stmt)
-        self.session.delete(user)
         self.session.commit()
         return result
 
