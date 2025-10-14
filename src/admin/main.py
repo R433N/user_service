@@ -1,22 +1,15 @@
 from fastapi import Depends
 from nicegui import ui
 import logging
-<<<<<<< HEAD
-=======
-
-# from dotenv import load_dotenv
->>>>>>> main
-
-
+import os
+from dotenv import load_dotenv
 from user_service.models.user import UserRepository, UserOut, get_user_repository
-
 
 logger = logging.getLogger("uvicorn.error")
 
 
 @ui.refreshable
 async def user_list(user_repo: UserRepository) -> None:
-
     user_models = await user_repo.get_all()
     users = []
     for model in user_models:
@@ -29,10 +22,38 @@ async def user_list(user_repo: UserRepository) -> None:
 =======
     """selected = []"""
 
->>>>>>> main
+    # Learned ui code from https://nicegui.io/documentation/dialog
+    # This function pops up a UI, which asking an admin_password to confirm
+    async def show_admin_password_dialog():
+        with ui.dialog() as dialog, ui.card():
+            # put a value into the variable
+            password = ui.input(
+                label="Password", password=True, placeholder="password: "
+            )
+            # use "with" to provide a dialog
+            with ui.row():
+                ui.button("Confirm", on_click=lambda: dialog.submit(password.value))
+                ui.button("Cancel", on_click=lambda: dialog.submit(None))
+        dialog.open()
+        # assign the password to result
+        result = await dialog
+
+        # enable the system to connect to .env file
+        load_dotenv()
+
+        # compares the password an admin inserted with the admin_password from .env file
+        if result is None:
+            ui.notify("Cancel")
+            return False
+        elif result == os.getenv("admin_password"):
+            return True
+        elif result != os.getenv("admin_password"):
+            ui.notify("Your password is incorrect")
+            return False
+
+    # This function does not delete the user if an admin insert an incorrect admin_password
     async def delete():
         global selected
-        selected = []
         for user in selected:
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
@@ -42,7 +63,6 @@ async def user_list(user_repo: UserRepository) -> None:
             # have to refresh to see updates???
 
     button = ui.button(on_click=delete, icon="delete")
-
     button.disable()
 
     def toggle_delete_button(e):
@@ -85,7 +105,6 @@ async def user_list(user_repo: UserRepository) -> None:
 
 @ui.page("/")
 async def index(user_repo: UserRepository = Depends(get_user_repository)):
-
     async def create() -> None:
         await user_repo.create(
             name=name.value,

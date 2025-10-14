@@ -12,6 +12,8 @@ from user_service.password import Password
 import re
 from nicegui import ui
 
+from sqlalchemy.exc import IntegrityError
+
 import uuid
 
 Base = declarative_base()
@@ -70,8 +72,17 @@ class UserRepository:
             # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(id=user_id, name=name, email=email, password=hashed_password)
+        
+        
+        except IntegrityError: # since api will catch this, also import it at top of page
+            self.session.rollback() 
+            ui.notify(f"User '{name}' already exists. Please choose another name to add.")
+            raise ValueError("Duplicate username or email.")
+        
         except Exception as e:
-            ui.notify(e)
+            self.session.rollback()
+            ui.notify(f"Unexpected error: {e}")
+            raise
 
     async def delete(self, id: uuid) -> None:
         # user = await self.get_by_name(user_id)
