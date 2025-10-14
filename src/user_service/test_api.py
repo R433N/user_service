@@ -63,7 +63,12 @@ def test_read_user(client, created_user):
     response = client.get(f"/users/{uid}")
     # assert
     assert response.status_code == 200
-    assert response.json() == {"user": created_user}
+    expected_user = {
+        "id": created_user["id"],
+        "name": created_user["name"],
+        "email": created_user["email"],
+    }
+    assert response.json() == {"user": expected_user}
 
 
 def test_create_user(client):
@@ -81,13 +86,13 @@ def test_create_user(client):
     assert response.json() == {"user": {"id": id, "name": name, "email": email}}
 
 
-def test_create_existing_user(client, created_user):
+def test_create_existing_user(client):
     # arrange
     name = "foobar"
     email = "foobar@gmail.com"
     password = "1234"
     # act
-    client.post("/users/", json={"name": name, "email": email, "password": password})
+    client.post("/users/", json={f"name": name, "email": email, "password": password})
     second_response = client.post(
         "/users/", json={"name": name, "email": email, "password": password}
     )

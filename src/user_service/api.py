@@ -1,6 +1,5 @@
 from fastapi import FastAPI, Depends, Response
 
-# from sqlalchemy.exc import IntegrityError
 import logging
 
 from admin.main import ui

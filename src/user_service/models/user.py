@@ -43,7 +43,7 @@ class UserRepository:
     # call a user if a client inserts a proper form of email
     async def create(self, name: str, email: str, password: str) -> User:
         try:
-            if not is_valid_email(email):
+            if is_valid_email(email) != True:
                 raise Exception(f"{email} is an invalid email format. Try again")
 
             user_id = uuid.uuid4()
