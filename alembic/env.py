@@ -6,9 +6,7 @@ from user_service.models.user import Base
 from alembic import context
 
 from dotenv import load_dotenv
-from user_service.models.user import Base
 import os
-from user_service.models.user import Base
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
