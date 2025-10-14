@@ -17,9 +17,6 @@ async def user_list(user_repo: UserRepository) -> None:
 
     ui.label("All Users")
 
-<<<<<<< HEAD
-    selected = []
-=======
     """selected = []"""
 
     # Learned ui code from https://nicegui.io/documentation/dialog
