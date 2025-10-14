@@ -47,19 +47,11 @@ class UserRepository:
     def __init__(self, session: Session):
         self.session = session
 
-<<<<<<< HEAD
-    async def create(self, name: str) -> User:
-        result = self.session.execute(insert(User), [{"name": name}])
-        await self.session.execute(result)
-        await self.session.commit()
-        return User(name=name)
-=======
     # call a user if a client inserts a proper form of email
     async def create(self, name: str, email: str, password: str) -> User:
         try:
             if not is_valid_email(email):
                 raise Exception(f"{email} is an invalid email format. Try again")
->>>>>>> main
 
             user_id = uuid.uuid4()
             hashed_password = Password.get_password_hash(password)
