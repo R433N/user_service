@@ -1,5 +1,4 @@
 from fastapi import FastAPI, Depends, Response
-
 import logging
 
 from admin.main import ui
