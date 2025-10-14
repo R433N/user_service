@@ -19,6 +19,7 @@ async def user_list(user_repo: UserRepository) -> None:
 
     """selected = []"""
 
+    # Learned ui code from https://nicegui.io/documentation/dialog
     # This function pops up a UI, which asking an admin_password to confirm
     async def show_admin_password_dialog():
         with ui.dialog() as dialog, ui.card():
