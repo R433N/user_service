@@ -7,6 +7,8 @@ from user_service.password import Password
 import re
 from nicegui import ui
 
+from sqlalchemy.exc import IntegrityError
+
 import uuid
 
 Base = declarative_base()
@@ -27,7 +29,7 @@ class User(Base):
     __tablename__ = "users"
     # Make sure id has UUID types, so a user does not insert their id, but the system does
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String, unique=True, primary_key=False)
+    name: Mapped[str] = mapped_column(String, unique=True, index=True, primary_key=False) #added unique index for name
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
 
@@ -57,8 +59,17 @@ class UserRepository:
             # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(id=user_id, name=name, email=email, password=hashed_password)
+        
+        
+        except IntegrityError: # since api will catch this, also import it at top of page
+            self.session.rollback() 
+            ui.notify(f"User with name: '{name}' or email: '{email}' already exists. Please try again.")
+            raise ValueError("Duplicate username or email.")
+        
         except Exception as e:
-            ui.notify(e)
+            self.session.rollback()
+            ui.notify(f"Unexpected error: {e}")
+            raise
 
     async def delete(self, id: uuid) -> None:
         # user = await self.get_by_name(user_id)
@@ -76,9 +87,11 @@ class UserRepository:
         return users
 
     async def get_by_name(self, name: str) -> User:
-        """Get user by name"""
-        user = next((u for u in await self.get_all() if u.name == name), None)
-        return user
+        """Get user by name, edited to use db to have faster lookup to find just the name
+           added user index with alembic"""
+        user_query = select(User).where(User.name == name)
+        result = self.session.execute(user_query).scalar_one_or_none()
+        return result
 
     # As the instruction mentions, the system has to find a user by their id, not their name
     async def get_by_user_id(self, id: uuid) -> User:
