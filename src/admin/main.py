@@ -14,7 +14,7 @@ logger = logging.getLogger("uvicorn.error")
 @ui.refreshable
 async def user_list(user_repo: UserRepository) -> None:
 
-    user_models = await user_repo.get_all()
+    user_models = await user_repo.get_all(limit =100)
     users = []
     for model in user_models:
         users.append(UserOut.from_db_model(model).model_dump())

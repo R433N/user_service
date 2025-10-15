@@ -67,8 +67,11 @@ class UserRepository:
         self.session.commit()
         return result
 
-    async def get_all(self) -> list[User]:
+    async def get_all(self, limit: int | None = None) -> list[User]:
         """Get all users"""
+        stmt = select(User)
+        if limit is not None:
+            stmt = stmt.limit(limit)
         users = self.session.scalars(select(User)).all()
         return users
 
