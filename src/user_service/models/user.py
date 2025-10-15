@@ -63,7 +63,7 @@ class UserRepository:
         
         except IntegrityError: # since api will catch this, also import it at top of page
             self.session.rollback() 
-            ui.notify(f"User '{name}' already exists. Please choose another name to add.")
+            ui.notify(f"User with name: '{name}' or email: '{email}' already exists. Please try again.")
             raise ValueError("Duplicate username or email.")
         
         except Exception as e:
