@@ -72,7 +72,7 @@ class UserRepository:
         stmt = select(User)
         if limit is not None:
             stmt = stmt.limit(limit)
-        users = self.session.scalars(select(User)).all()
+        users = self.session.scalars(stmt).all()
         return users
 
     async def get_by_name(self, name: str) -> User:
