@@ -81,9 +81,10 @@ class UserRepository:
     async def get_all(self, limit: int | None = None) -> list[User]:
         """Get all users"""
         stmt = select(User)
+        #checks for limit, limit is set in admin -> main.py and is 100
         if limit is not None:
             stmt = stmt.limit(limit)
-        users = self.session.scalars(select(User)).all()
+        users = self.session.scalars(stmt).all()
         return users
 
     async def get_by_name(self, name: str) -> User:
