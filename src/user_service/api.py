@@ -80,7 +80,7 @@ async def accept_friend_request(
     repo: FriendshipRepository = Depends(get_friendship_repository)
 ):
     try:
-        friendship = await repo.accept_request(uuid.UUID(requester_id), uuid.UUID(addressee_id))
+        await repo.accept_request(uuid.UUID(requester_id), uuid.UUID(addressee_id))
         return {"detail": "Friend request accepted"}
     except Exception as e:
         return {"detail": str(e)}
