@@ -29,7 +29,7 @@ class User(Base):
     __tablename__ = "users"
     # Make sure id has UUID types, so a user does not insert their id, but the system does
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String, unique=True, primary_key=False)
+    name: Mapped[str] = mapped_column(String, unique=True, index=True, primary_key=False) #added unique index for name
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
 
@@ -84,9 +84,11 @@ class UserRepository:
         return users
 
     async def get_by_name(self, name: str) -> User:
-        """Get user by name"""
-        user = next((u for u in await self.get_all() if u.name == name), None)
-        return user
+        """Get user by name, edited to use db to have faster lookup to find just the name
+           added user index with alembic"""
+        user_query = select(User).where(User.name == name)
+        result = self.session.execute(user_query).scalar_one_or_none()
+        return result
 
     # As the instruction mentions, the system has to find a user by their id, not their name
     async def get_by_user_id(self, id: uuid) -> User:
