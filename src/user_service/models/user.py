@@ -138,3 +138,65 @@ class UserOut(BaseModel):
             name=user.name,
             email=user.email,
         )
+
+# Friendship System
+class Friendship(Base):
+    __tablename__ = "friendships"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    requester_id = Column(UUID(as_uuid=True), nullable=False)  # user who sends request
+    addressee_id = Column(UUID(as_uuid=True), nullable=False)  # user who receives request
+    status = Column(String, nullable=False, default="pending")  # pending or accepted
+
+class FriendshipRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    async def send_request(self, requester_id: uuid.UUID, addressee_id: uuid.UUID):
+        # Prevent duplicate requests
+        existing = self.session.execute(
+            select(Friendship).where(
+                ((Friendship.requester_id == requester_id) & (Friendship.addressee_id == addressee_id)) |
+                ((Friendship.requester_id == addressee_id) & (Friendship.addressee_id == requester_id))
+            )
+        ).scalar_one_or_none()
+
+        if existing:
+            raise ValueError("Friend request already exists")
+
+        friendship = Friendship(
+            requester_id=requester_id,
+            addressee_id=addressee_id,
+            status="pending"
+        )
+        self.session.add(friendship)
+        self.session.commit()
+        return friendship
+
+    async def accept_request(self, requester_id: uuid.UUID, addressee_id: uuid.UUID):
+        friendship = self.session.execute(
+            select(Friendship).where(
+                (Friendship.requester_id == requester_id) & (Friendship.addressee_id == addressee_id)
+            )
+        ).scalar_one_or_none()
+
+        if not friendship:
+            raise ValueError("Friend request not found")
+
+        friendship.status = "accepted"
+        self.session.commit()
+        return friendship
+    
+    # Assign friendships to a unique user id(reference)
+    async def list_friends(self, user_id: uuid.UUID):
+        friends = self.session.execute(
+            select(Friendship).where(
+                ((Friendship.requester_id == user_id) | (Friendship.addressee_id == user_id)) &
+                (Friendship.status == "accepted")
+            )
+        ).scalars().all()
+        return friends
+
+
+def get_friendship_repository(db: Session = Depends(get_db)) -> FriendshipRepository:
+    return FriendshipRepository(db)
