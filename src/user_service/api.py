@@ -1,16 +1,8 @@
 from fastapi import FastAPI, Depends, Response
-
-#new lines
-from fastapi import UploadFile, File, HTTPException
-from fastapi.responses import FileResponse
-from pathlib import Path
-from PIL import Image
-import uuid, os
-
 import logging
+
 from admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
-from user_service.avatar import AVATAR_DIR, save_avatar
 
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
@@ -18,6 +10,7 @@ import uuid
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
+
 
 @app.post("/users/", status_code=201)
 async def create_user(
@@ -28,7 +21,6 @@ async def create_user(
     try:
         new_user = await user_repo.create(user.name, user.email, user.password)
         return {"user": UserOut.from_db_model(new_user)}
-        #return UserOut.from_db_model(new_user)
     except Exception:
         response.status_code = 409
         return {"detail": "Item already exists"}
@@ -65,27 +57,7 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
     return {"user": UserOut.from_db_model(user)}
 
 
-@app.post("/users/{id}/avatar")
-async def upload_avatar(id: str, file: UploadFile = File(...)):
-    if not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Invalid file type")
-
-    try:  
-        content = await file.read()
-        save_avatar(id, content)
-        return {"detail": f"Avatar uploaded for user {id}"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error processing image: {str(e)}")
-
-@app.get("/users/{id}/avatar")
-async def get_avatar(id: str):
-    avatar_path = AVATAR_DIR / f"{id}.png"
-    if not avatar_path.exists():
-        raise HTTPException(status_code=404, detail="Avatar not found")
-    return FileResponse(avatar_path, media_type="image/png")
-
-ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")    
-#ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
 
 # Send friend request
 @app.post("/friend-request/")
