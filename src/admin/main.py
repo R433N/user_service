@@ -2,11 +2,13 @@ from fastapi import Depends
 from nicegui import ui
 from pydantic import parse_obj_as
 from contextlib import contextmanager
+from pathlib import Path
+from PIL import Image
 
-import logging
-import os
+import io, logging, os, requests
 from dotenv import load_dotenv
 from user_service.models.user import UserRepository, UserOut, get_user_repository
+from user_service.avatar import save_avatar
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -16,7 +18,10 @@ async def user_list(user_repo: UserRepository) -> None:
     user_models = await user_repo.get_all()
     users = []
     for model in user_models:
-        users.append(UserOut.from_db_model(model).model_dump())
+        #users.append(UserOut.from_db_model(model).model_dump())
+        u = UserOut.from_db_model(model).model_dump()
+        u["avatar"] = f"/users/{u['id']}/avatar"
+        users.append(u)
 
     ui.label("All Users")
 
@@ -100,25 +105,65 @@ async def user_list(user_repo: UserRepository) -> None:
             "required": True,
             "align": "left",
         },
+        {
+            "name": "avatar",
+            "label": "Profile Picture",
+            "field": "avatar",
+            "align": "left",
+        },
     ]
     table = ui.table(
         columns=columns, rows=users, row_key="id", on_select=toggle_delete_button
     )
     table.set_selection("multiple")
 
+    table.add_slot('body-cell-avatar', '''
+    <q-td :props="props">
+        <img :src="props.row.avatar" class="w-16 h-16 rounded-full" />
+    </q-td>
+''')        
+     
 
 @ui.page("/")
 async def index(user_repo: UserRepository = Depends(get_user_repository)):
+    uploaded_file = {"content": None, "name": None, "type": None}
+
     async def create() -> None:
-        await user_repo.create(
+        new_user = await user_repo.create(
             name=name.value,
             email=email.value,
             password=password.value,
         )
+
+        if uploaded_file["content"]:
+             try:
+                save_avatar(str(new_user.id), uploaded_file["content"])
+                ui.notify("User and avatar created successfully!")    
+                    
+             except Exception as e:
+                ui.notify(f"Avatar upload error: {str(e)}")
+                logger.error(f"Avatar upload error: {str(e)}")
+
+        else:
+            ui.notify("User created without avatar")
+
         name.value = ""
         email.value = ""
         password.value = ""
+        uploaded_file["content"] = None
+        uploaded_file["name"] = None
+        uploaded_file["type"] = None
+        avatar_upload.reset()
         user_list.refresh()
+
+    async def handle_upload(e):
+        file = e.file
+        
+        uploaded_file["name"] = file.name
+        uploaded_file["type"] = getattr(file, 'type', 'image/png')
+        uploaded_file["content"] = await file.read()
+        ui.notify(f"Selected file: {file.name}")
+    
 
     with ui.column().classes("mx-auto"):
         # tailwind
@@ -126,5 +171,6 @@ async def index(user_repo: UserRepository = Depends(get_user_repository)):
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
+            avatar_upload = ui.upload(on_upload=handle_upload, label="Upload Profile Picture", auto_upload=True).props('accept="image/*"')
             ui.button(on_click=create, icon="add")
         await user_list(user_repo)
