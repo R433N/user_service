@@ -84,7 +84,7 @@ def test_password_with_spaces():
     assert expected_result == actual_result
 
 
-def test_different_hashes_for_same_password_due_to_salt():
+def test_different_hashes():
     # arrange
     plain_password = "testpassword"
     # act
