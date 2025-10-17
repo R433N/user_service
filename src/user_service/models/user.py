@@ -1,6 +1,10 @@
 from sqlalchemy import String, select, insert, delete, Column, UUID
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
+
+from sqlalchemy.exc import IntegrityError
+
+
 from shared.database import get_db
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
@@ -55,11 +59,9 @@ class UserRepository:
                     id=user_id, name=name, email=email, password=hashed_password
                 )
             )
-
             # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(id=user_id, name=name, email=email, password=hashed_password)
-        
         
         except IntegrityError: # since api will catch this, also import it at top of page
             self.session.rollback() 
