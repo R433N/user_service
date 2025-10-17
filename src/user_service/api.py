@@ -12,6 +12,9 @@ from admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
 from user_service.avatar import AVATAR_DIR, save_avatar
 
+from .models.user import get_friendship_repository, FriendshipRepository
+import uuid
+
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -82,3 +85,45 @@ async def get_avatar(id: str):
     return FileResponse(avatar_path, media_type="image/png")
 
 ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")    
+#ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+
+# Send friend request
+@app.post("/friend-request/")
+async def send_friend_request(
+    requester_id: str,
+    addressee_id: str,
+    repo: FriendshipRepository = Depends(get_friendship_repository)
+):
+    try:
+        friendship = await repo.send_request(uuid.UUID(requester_id), uuid.UUID(addressee_id))
+        return {"detail": "Friend request sent", "friendship_id": str(friendship.id)}
+    except Exception as e:
+        return {"detail": str(e)}
+    
+# Accept friend request
+@app.post("/friend-request/accept/")
+async def accept_friend_request(
+    requester_id: str,
+    addressee_id: str,
+    repo: FriendshipRepository = Depends(get_friendship_repository)
+):
+    try:
+        await repo.accept_request(uuid.UUID(requester_id), uuid.UUID(addressee_id))
+        return {"detail": "Friend request accepted"}
+    except Exception as e:
+        return {"detail": str(e)}
+
+@app.get("/friends/{user_id}")
+async def get_friends(user_id: str, repo: FriendshipRepository = Depends(get_friendship_repository)):
+    friends = await repo.list_friends(uuid.UUID(user_id))
+    # convert UUIDs to strings
+    result = [
+        {
+            "friendship_id": str(f.id),
+            "requester_id": str(f.requester_id),
+            "addressee_id": str(f.addressee_id),
+            "status": f.status
+        }
+        for f in friends
+    ]
+    return {"friends": result}
