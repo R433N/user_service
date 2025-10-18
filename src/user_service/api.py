@@ -115,7 +115,7 @@ async def list_users(
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    isUserExisit = user_repo.verify_user_by_name_and_password(name, password)
+    isUserExisit = await user_repo.verify_user_by_name_and_password(name, password)
     if isUserExisit == True:
         result = {
             "name": f"User name: {name}",

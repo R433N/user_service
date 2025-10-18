@@ -100,7 +100,7 @@ def test_create_existing_user(client):
     assert second_response.json() == {"detail": "Item already exists"}
 
 
-def test_verify_user(client):
+def test_exisiting_user(client):
     # arrange
     name = "James"
     password = "1234"
@@ -112,3 +112,27 @@ def test_verify_user(client):
     )
     # assert
     assert response.status_code == 201
+
+
+def test_verify_user():
+    # arrange
+    name = "James"
+    password = "1234"
+    expiry = "2025-10-17 8:31:31"
+    expectedResult = True
+    self = UserRepository
+    # act
+    actualResult = UserRepository.verify_user_by_name_and_password(self, name, password)
+    return expectedResult == actualResult
+
+
+def test_unverified_user():
+    # arrange
+    name = "Jamffffffffes"
+    password = "1234"
+    expiry = "2025-10-17 8:31:31"
+    expectedResult = False
+    self = UserRepository
+    # act
+    actualResult = UserRepository.verify_user_by_name_and_password(self, name, password)
+    return expectedResult == actualResult

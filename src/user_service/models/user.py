@@ -105,8 +105,7 @@ class UserRepository:
         user = next((u for u in await self.get_all() if str(u.id) == id), None)
         return user
 
-    async def verify_user_by_name_and_password(self, name: str, password: str) -> User:
-
+    async def verify_user_by_name_and_password(self, name: str, password: str) -> bool:
         user_query = select(User).where(
             User.name == name and Password.verify_password(password, User.password)
         )
