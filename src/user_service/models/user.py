@@ -29,7 +29,9 @@ class User(Base):
     __tablename__ = "users"
     # Make sure id has UUID types, so a user does not insert their id, but the system does
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String, unique=True, index=True, primary_key=False) #added unique index for name
+    name: Mapped[str] = mapped_column(
+        String, unique=True, index=True, primary_key=False
+    )  # added unique index for name
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
 
@@ -59,13 +61,16 @@ class UserRepository:
             # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(id=user_id, name=name, email=email, password=hashed_password)
-        
-        
-        except IntegrityError: # since api will catch this, also import it at top of page
-            self.session.rollback() 
-            ui.notify(f"User with name: '{name}' or email: '{email}' already exists. Please try again.")
+
+        except (
+            IntegrityError
+        ):  # since api will catch this, also import it at top of page
+            self.session.rollback()
+            ui.notify(
+                f"User with name: '{name}' or email: '{email}' already exists. Please try again."
+            )
             raise ValueError("Duplicate username or email.")
-        
+
         except Exception as e:
             self.session.rollback()
             ui.notify(f"Unexpected error: {e}")
@@ -81,7 +86,7 @@ class UserRepository:
     async def get_all(self, limit: int | None = None) -> list[User]:
         """Get all users"""
         stmt = select(User)
-        #checks for limit, limit is set in admin -> main.py and is 100
+        # checks for limit, limit is set in admin -> main.py and is 100
         if limit is not None:
             stmt = stmt.limit(limit)
         users = self.session.scalars(stmt).all()
@@ -89,7 +94,7 @@ class UserRepository:
 
     async def get_by_name(self, name: str) -> User:
         """Get user by name, edited to use db to have faster lookup to find just the name
-           added user index with alembic"""
+        added user index with alembic"""
         user_query = select(User).where(User.name == name)
         result = self.session.execute(user_query).scalar_one_or_none()
         return result
@@ -140,14 +145,18 @@ class UserOut(BaseModel):
             email=user.email,
         )
 
+
 # Friendship System
 class Friendship(Base):
     __tablename__ = "friendships"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     requester_id = Column(UUID(as_uuid=True), nullable=False)  # user who sends request
-    addressee_id = Column(UUID(as_uuid=True), nullable=False)  # user who receives request
+    addressee_id = Column(
+        UUID(as_uuid=True), nullable=False
+    )  # user who receives request
     status = Column(String, nullable=False, default="pending")  # pending or accepted
+
 
 class FriendshipRepository:
     def __init__(self, session: Session):
@@ -157,8 +166,14 @@ class FriendshipRepository:
         # Prevent duplicate requests
         existing = self.session.execute(
             select(Friendship).where(
-                ((Friendship.requester_id == requester_id) & (Friendship.addressee_id == addressee_id)) |
-                ((Friendship.requester_id == addressee_id) & (Friendship.addressee_id == requester_id))
+                (
+                    (Friendship.requester_id == requester_id)
+                    & (Friendship.addressee_id == addressee_id)
+                )
+                | (
+                    (Friendship.requester_id == addressee_id)
+                    & (Friendship.addressee_id == requester_id)
+                )
             )
         ).scalar_one_or_none()
 
@@ -166,9 +181,7 @@ class FriendshipRepository:
             raise ValueError("Friend request already exists")
 
         friendship = Friendship(
-            requester_id=requester_id,
-            addressee_id=addressee_id,
-            status="pending"
+            requester_id=requester_id, addressee_id=addressee_id, status="pending"
         )
         self.session.add(friendship)
         self.session.commit()
@@ -177,7 +190,8 @@ class FriendshipRepository:
     async def accept_request(self, requester_id: uuid.UUID, addressee_id: uuid.UUID):
         friendship = self.session.execute(
             select(Friendship).where(
-                (Friendship.requester_id == requester_id) & (Friendship.addressee_id == addressee_id)
+                (Friendship.requester_id == requester_id)
+                & (Friendship.addressee_id == addressee_id)
             )
         ).scalar_one_or_none()
 
@@ -187,15 +201,22 @@ class FriendshipRepository:
         friendship.status = "accepted"
         self.session.commit()
         return friendship
-    
+
     # Assign friendships to a unique user id(reference)
     async def list_friends(self, user_id: uuid.UUID):
-        friends = self.session.execute(
-            select(Friendship).where(
-                ((Friendship.requester_id == user_id) | (Friendship.addressee_id == user_id)) &
-                (Friendship.status == "accepted")
+        friends = (
+            self.session.execute(
+                select(Friendship).where(
+                    (
+                        (Friendship.requester_id == user_id)
+                        | (Friendship.addressee_id == user_id)
+                    )
+                    & (Friendship.status == "accepted")
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return friends
 
 

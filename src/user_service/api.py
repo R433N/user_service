@@ -1,9 +1,8 @@
+import datetime
 from fastapi import FastAPI, Depends, Response
 import logging
-
 from admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
-
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 
@@ -59,25 +58,29 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
 
 ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
 
+
 # Send friend request
 @app.post("/friend-request/")
 async def send_friend_request(
     requester_id: str,
     addressee_id: str,
-    repo: FriendshipRepository = Depends(get_friendship_repository)
+    repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     try:
-        friendship = await repo.send_request(uuid.UUID(requester_id), uuid.UUID(addressee_id))
+        friendship = await repo.send_request(
+            uuid.UUID(requester_id), uuid.UUID(addressee_id)
+        )
         return {"detail": "Friend request sent", "friendship_id": str(friendship.id)}
     except Exception as e:
         return {"detail": str(e)}
-    
+
+
 # Accept friend request
 @app.post("/friend-request/accept/")
 async def accept_friend_request(
     requester_id: str,
     addressee_id: str,
-    repo: FriendshipRepository = Depends(get_friendship_repository)
+    repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     try:
         await repo.accept_request(uuid.UUID(requester_id), uuid.UUID(addressee_id))
@@ -85,8 +88,11 @@ async def accept_friend_request(
     except Exception as e:
         return {"detail": str(e)}
 
+
 @app.get("/friends/{user_id}")
-async def get_friends(user_id: str, repo: FriendshipRepository = Depends(get_friendship_repository)):
+async def get_friends(
+    user_id: str, repo: FriendshipRepository = Depends(get_friendship_repository)
+):
     friends = await repo.list_friends(uuid.UUID(user_id))
     # convert UUIDs to strings
     result = [
@@ -94,8 +100,23 @@ async def get_friends(user_id: str, repo: FriendshipRepository = Depends(get_fri
             "friendship_id": str(f.id),
             "requester_id": str(f.requester_id),
             "addressee_id": str(f.addressee_id),
-            "status": f.status
+            "status": f.status,
         }
         for f in friends
     ]
     return {"friends": result}
+
+
+@app.post("/v2/authentications/", status_code=201)
+async def list_users(
+    name: str,
+    password: str,
+    expiry: str,
+    response: Response,
+):
+    result = {
+        "name": f"User name: {name}",
+        "password": f"Password: {password}",
+        "expiry": f"date: {expiry}",
+    }
+    return {"result": result}
