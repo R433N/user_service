@@ -2,7 +2,7 @@ import datetime
 from fastapi import FastAPI, Depends, Response
 import logging
 from admin.main import ui
-from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
+from .models.user import UserOut, UserRepository, UserSchema, get_user_repository, User
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 
@@ -113,10 +113,14 @@ async def list_users(
     password: str,
     expiry: str,
     response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
-    result = {
-        "name": f"User name: {name}",
-        "password": f"Password: {password}",
-        "expiry": f"date: {expiry}",
-    }
-    return {"result": result}
+    isUserExisit = user_repo.verify_user_by_name_and_password(name, password)
+    if isUserExisit == True:
+        result = {
+            "name": f"User name: {name}",
+            "password": f"Password: {password}",
+            "expiry": f"date: {expiry}",
+        }
+        return {"result": result}
+    return "User doesnt exisits"

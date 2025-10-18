@@ -1,8 +1,8 @@
-from user_service.password import Password
 import sys
 import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from user_service.password import Password
 
 
 def test_valid_password():
