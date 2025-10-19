@@ -5,7 +5,13 @@ from admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository, User
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
+from authlib.jose import jwt
 
+
+import time
+from typing import Dict
+
+from decouple import config
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -105,6 +111,15 @@ async def get_friends(
         for f in friends
     ]
     return {"friends": result}
+
+
+# This is from https://docs.authlib.org/en/latest/jose/index.html
+with open("private.pem", "rb") as f:
+    key = f.read()
+
+
+def token_response(token: str):
+    return {"access_token": token}
 
 
 @app.post("/v2/authentications/", status_code=201)
