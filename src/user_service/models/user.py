@@ -1,4 +1,4 @@
-from sqlalchemy import String, select, insert, delete, Column, UUID
+from sqlalchemy import String, select, insert, delete, Column, UUID, Integer
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
@@ -34,6 +34,7 @@ class User(Base):
     )  # added unique index for name
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
+    tier = Column(Integer, nullable=False, default=1)
 
 
 class UserRepository:
@@ -51,23 +52,30 @@ class UserRepository:
                 raise Exception(f"{email} is an invalid email format. Try again")
 
             user_id = uuid.uuid4()
+            tier = 1
             hashed_password = Password.get_password_hash(password)
             self.session.execute(
                 insert(User).values(
-                    id=user_id, name=name, email=email, password=hashed_password
+                    id=user_id,
+                    name=name,
+                    email=email,
+                    password=hashed_password,
+                    tier=tier,
                 )
             )
 
             # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
-            return User(id=user_id, name=name, email=email, password=hashed_password)
+            return User(
+                id=user_id, name=name, email=email, password=hashed_password, tier=tier
+            )
 
         except (
             IntegrityError
-        ):  # since api will catch this, also import it at top of page
+        ) as e:  # since api will catch this, also import it at top of page
             self.session.rollback()
             ui.notify(
-                f"User with name: '{name}' or email: '{email}' already exists. Please try again."
+                f"User with name: '{name}' or email: '{email}' already exists. Please try again.: {e}"
             )
             raise ValueError("Duplicate username or email.")
 
@@ -102,7 +110,11 @@ class UserRepository:
     # As the instruction mentions, the system has to find a user by their id, not their name
     async def get_by_user_id(self, id: uuid) -> User:
         """Get user by name"""
-        user = next((u for u in await self.get_all() if str(u.id) == id), None)
+        try:
+            user = next((u for u in await self.get_all() if str(u.id) == id), None)
+        except Exception as e:
+            {f"Error: {e}"}
+
         return user
 
     async def verify_user_by_name_and_password(self, name: str, password: str) -> bool:
@@ -145,15 +157,12 @@ class UserOut(BaseModel):
     id: str
     name: str
     email: EmailStr
+    tier: int
 
     @classmethod
     def from_db_model(cls, user: User) -> "UserOut":
         """Create a UserOut from a User"""
-        return cls(
-            id=str(user.id),
-            name=user.name,
-            email=user.email,
-        )
+        return cls(id=str(user.id), name=user.name, email=user.email, tier=user.tier)
 
 
 # Friendship System

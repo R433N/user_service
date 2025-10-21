@@ -113,11 +113,6 @@ async def get_friends(
     return {"friends": result}
 
 
-# This is from https://docs.authlib.org/en/latest/jose/index.html
-with open("private.pem", "rb") as f:
-    key = f.read()
-
-
 def token_response(token: str):
     return {"access_token": token}
 
@@ -127,7 +122,6 @@ async def list_users(
     name: str,
     password: str,
     expiry: str,
-    response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     isUserExisit = await user_repo.verify_user_by_name_and_password(name, password)

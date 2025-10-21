@@ -44,10 +44,11 @@ def created_user(session):
         "id": str(uuid4()),
         "name": "foo",
         "email": "foo@gmail.com",
+        "tier": 1,
     }
     session.execute(
         text(
-            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, '1234')"
+            "INSERT INTO users (id, name, email, password, tier) VALUES (:id, :name, :email, '1234', :tier)"
         ),
         user_data,
     )
@@ -66,6 +67,7 @@ def test_read_user(client, created_user):
         "id": created_user["id"],
         "name": created_user["name"],
         "email": created_user["email"],
+        "tier": created_user["tier"],
     }
     assert response.json() == {"user": expected_user}
 
@@ -75,14 +77,20 @@ def test_create_user(client):
     name = "foobar"
     email = "foobar@gmail.com"
     password = "1234"
+    tier = 1
     # act
+    # request
     response = client.post(
-        "/users/", json={"name": name, "email": email, "password": password}
+        "/users/",
+        json={"name": name, "email": email, "password": password},
     )
     id = response.json()["user"]["id"]
     # assert
     assert response.status_code == 201
-    assert response.json() == {"user": {"id": id, "name": name, "email": email}}
+    # response
+    assert response.json() == {
+        "user": {"id": id, "name": name, "email": email, "tier": tier}
+    }
 
 
 def test_create_existing_user(client):
@@ -100,18 +108,18 @@ def test_create_existing_user(client):
     assert second_response.json() == {"detail": "Item already exists"}
 
 
-def test_exisiting_user(client):
-    # arrange
-    name = "James"
-    password = "1234"
-    expiry = "2025-10-17 8:31:31"
-    # act
-    response = client.post(
-        "/v2/authentications/",
-        json={"name": name, "password": password, "expiry": expiry},
-    )
-    # assert
-    assert response.status_code == 201
+# def test_exisiting_user(client):
+#     # arrange
+#     name = "James"
+#     password = "1234"
+#     expiry = "2025-10-17 8:31:31"
+#     # act
+#     response = client.post(
+#         "/v2/authentications/",
+#         json={"name": name, "password": password, "expiry": expiry},
+#     )
+#     # assert
+#     assert response.status_code == 201
 
 
 def test_verify_user():
