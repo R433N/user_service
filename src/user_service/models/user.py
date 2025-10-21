@@ -123,9 +123,9 @@ class UserRepository:
         )
         result = self.session.execute(user_query).scalar_one_or_none()
         if not result:
-            return False
+            return None
         else:
-            return True
+            return result.id
 
 
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:

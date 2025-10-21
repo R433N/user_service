@@ -124,12 +124,21 @@ async def list_users(
     expiry: str,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    isUserExisit = await user_repo.verify_user_by_name_and_password(name, password)
-    if isUserExisit == True:
-        result = {
-            "name": f"User name: {name}",
-            "password": f"Password: {password}",
-            "expiry": f"date: {expiry}",
-        }
-        return {"result": result}
-    return "User doesnt exisits"
+    try:
+        user_id = await user_repo.verify_user_by_name_and_password(name, password)
+        if user_id is not None:
+            header = {"alg": "HS256"}
+            payload = {
+                "sub": str(user_id),
+                "exp": expiry,
+            }
+            s = jwt.encode(header, payload, "kefgdgfdy")
+            result = {
+                "name": f"User name: {name}",
+                "password": f"Password: {password}",
+                "expiry": f"date: {expiry}",
+            }
+            return {"result": result}
+    except Exception as e:
+        {f"Error: {e}"}
+        return "User doesnt exisits"
