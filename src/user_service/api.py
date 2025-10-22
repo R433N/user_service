@@ -125,14 +125,18 @@ async def list_users(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
+        key_val = "kefgdgfdy"
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
+
         if user_id is not None:
             header = {"alg": "HS256"}
             payload = {
                 "sub": str(user_id),
                 "exp": expiry,
             }
-            s = jwt.encode(header, payload, "kefgdgfdy")
+            encoded_jwt = jwt.encode(header, payload, key_val)
+            claims = jwt.decode(encoded_jwt, key_val)
+            claims.validate()
             result = {
                 "name": f"User name: {name}",
                 "password": f"Password: {password}",
@@ -142,3 +146,17 @@ async def list_users(
     except Exception as e:
         {f"Error: {e}"}
         return "User doesnt exisits"
+
+
+@app.post("/v2/authentications/delete")
+async def delete_authenticated_user(
+    user: UserSchema,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    deleted = await user_repo.delete(user.name)
+    if deleted:
+        return {"detail": f"User '{user.name}' deleted successfully"}
+    else:
+        response.status_code = 404
+        return {"detail": f"User '{user.name}' not found"}
