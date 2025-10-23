@@ -17,6 +17,9 @@ from decouple import config
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 
+with open("src/user_service/private_key.pem", "rb") as f:
+    key = f.read()
+
 
 @app.post("/users/", status_code=201)
 async def create_user(
@@ -126,30 +129,30 @@ async def list_users(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
-        expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S")
-
-        key_val = "kefgdgfdy"
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
+        now = datetime.now()
+        expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S")
+        max_duration = now + timedelta(hours=1)
+        final_expiry = min(expiry_object, max_duration).replace(microsecond=0)
 
         if user_id is not None:
-            header = {"alg": "HS256"}
+            header = {"alg": "RS256"}
             payload = {
                 "sub": str(user_id),
-                "exp": int(expiry_object.timestamp()),
+                "exp": int(final_expiry.timestamp()),
             }
-            encoded_jwt = jwt.encode(header, payload, key_val)
-            claims = jwt.decode(encoded_jwt, key_val)
+            encoded_jwt = jwt.encode(header, payload, key)
+            claims = jwt.decode(encoded_jwt, key)
             claim_result = claims.validate()
             result = {
                 "name": f"User name: {name}",
                 "password": f"Password: {password}",
-                "expiry": f"date: {expiry}",
+                "expiry": f"date: {final_expiry}",
                 "claim": f"issue: {claim_result}",
             }
             return {"result": result}
     except Exception as e:
-        {f"Error: {e}"}
-        return "User doesnt exisits"
+        return {"Error": f"{e.description}", "server time": datetime.now()}
 
 
 @app.post("/v2/authentications/delete")
