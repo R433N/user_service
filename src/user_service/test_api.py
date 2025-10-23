@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
 from .models.user import Base, UserRepository, get_user_repository
 from uuid import uuid4
+from authlib.jose import jwt
 
 from .api import app
 

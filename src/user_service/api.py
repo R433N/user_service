@@ -1,4 +1,5 @@
 import datetime
+from datetime import datetime, timedelta
 from fastapi import FastAPI, Depends, Response
 import logging
 from admin.main import ui
@@ -125,6 +126,8 @@ async def list_users(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
+        expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S")
+
         key_val = "kefgdgfdy"
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
 
@@ -132,15 +135,16 @@ async def list_users(
             header = {"alg": "HS256"}
             payload = {
                 "sub": str(user_id),
-                "exp": expiry,
+                "exp": int(expiry_object.timestamp()),
             }
             encoded_jwt = jwt.encode(header, payload, key_val)
             claims = jwt.decode(encoded_jwt, key_val)
-            claims.validate()
+            claim_result = claims.validate()
             result = {
                 "name": f"User name: {name}",
                 "password": f"Password: {password}",
                 "expiry": f"date: {expiry}",
+                "claim": f"issue: {claim_result}",
             }
             return {"result": result}
     except Exception as e:
