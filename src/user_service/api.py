@@ -1,5 +1,4 @@
-import datetime
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, Response
 import logging
 from admin.main import ui
@@ -7,15 +6,14 @@ from .models.user import UserOut, UserRepository, UserSchema, get_user_repositor
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 from authlib.jose import jwt
-
-
-import time
 from typing import Dict
+from zoneinfo import ZoneInfo
 
 from decouple import config
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
+time_request = 10
 
 with open("src/user_service/private_key.pem", "rb") as f:
     key = f.read()
@@ -131,9 +129,15 @@ async def list_users(
     try:
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
         now = datetime.now()
-        expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S")
-        max_duration = now + timedelta(hours=1)
-        final_expiry = min(expiry_object, max_duration).replace(microsecond=0)
+        utc_now = datetime.now(timezone.utc)
+        local_time_zone = ZoneInfo("America/Vancouver")
+        expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S").replace(
+            tzinfo=local_time_zone
+        )
+        expiry_utc = expiry_object.astimezone(timezone.utc)
+
+        max_duration = utc_now + timedelta(hours=1)
+        final_expiry = min(expiry_utc, max_duration).replace(microsecond=0)
 
         if user_id is not None:
             header = {"alg": "RS256"}
@@ -141,29 +145,32 @@ async def list_users(
                 "sub": str(user_id),
                 "exp": int(final_expiry.timestamp()),
             }
-            encoded_jwt = jwt.encode(header, payload, key)
-            claims = jwt.decode(encoded_jwt, key)
+            token = jwt.encode(header, payload, key)
+            claims = jwt.decode(token, key)
             claim_result = claims.validate()
             result = {
-                "name": f"User name: {name}",
-                "password": f"Password: {password}",
-                "expiry": f"date: {final_expiry}",
-                "claim": f"issue: {claim_result}",
+                "Token": token,
             }
             return {"result": result}
     except Exception as e:
-        return {"Error": f"{e.description}", "server time": datetime.now()}
+        return {"Error": f"{e}", "server time": datetime.now()}
 
 
-@app.post("/v2/authentications/delete")
-async def delete_authenticated_user(
-    user: UserSchema,
-    response: Response,
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    deleted = await user_repo.delete(user.name)
-    if deleted:
-        return {"detail": f"User '{user.name}' deleted successfully"}
-    else:
-        response.status_code = 404
-        return {"detail": f"User '{user.name}' not found"}
+# @app.delete("/v2/authentications/")
+# async def delete_authenticated_user(
+#     user: UserSchema,
+#     token: str,
+#     response: Response,
+#     user_repo: UserRepository = Depends(get_user_repository),
+# ):
+#     try:
+#         claims = jwt.decode(token, key)
+#         if claims.validate() == None:
+#             deleted = await user_repo.delete(user.name)
+#             if deleted:
+#                 return {"detail": f"User '{user.name}' deleted successfully"}
+#             else:
+#                 response.status_code = 404
+#                 return {"detail": f"User '{user.name}' not found"}
+#     except Exception as e:
+#         return {"Error:" f"{e}"}
