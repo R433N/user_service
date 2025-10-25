@@ -13,7 +13,7 @@ from decouple import config
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
-time_request = 10
+rate_limit = 10
 
 with open("src/user_service/private_key.pem", "rb") as f:
     key = f.read()
@@ -128,7 +128,7 @@ async def list_users(
 ):
     try:
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
-        now = datetime.now()
+        # now = datetime.now()
         utc_now = datetime.now(timezone.utc)
         local_time_zone = ZoneInfo("America/Vancouver")
         expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S").replace(
@@ -146,31 +146,33 @@ async def list_users(
                 "exp": int(final_expiry.timestamp()),
             }
             token = jwt.encode(header, payload, key)
-            claims = jwt.decode(token, key)
-            claim_result = claims.validate()
+            final_expiry_str = datetime.strftime(final_expiry, "%Y-%m-%d %H:%M:%S")
             result = {
-                "Token": token,
+                "name": f"User name: {name}",
+                "password": f"Password: {password}",
+                "expiry": f"date: {final_expiry_str}",
+                # "claim": f"issue: {claim_result}",
+                "token": {token},
             }
             return {"result": result}
     except Exception as e:
         return {"Error": f"{e}", "server time": datetime.now()}
 
 
-# @app.delete("/v2/authentications/")
-# async def delete_authenticated_user(
-#     user: UserSchema,
-#     token: str,
-#     response: Response,
-#     user_repo: UserRepository = Depends(get_user_repository),
-# ):
-#     try:
-#         claims = jwt.decode(token, key)
-#         if claims.validate() == None:
-#             deleted = await user_repo.delete(user.name)
-#             if deleted:
-#                 return {"detail": f"User '{user.name}' deleted successfully"}
-#             else:
-#                 response.status_code = 404
-#                 return {"detail": f"User '{user.name}' not found"}
-#     except Exception as e:
-#         return {"Error:" f"{e}"}
+@app.delete("/v2/authentications/")
+async def delete_authenticated_user(
+    token: str,
+):
+    try:
+        claims = jwt.decode(token, key)
+        if claims.validate() == None:
+            claims["exp"] = 0
+            return
+
+            # if deleted:
+            #     return {"detail": f"User '{user.name}' deleted successfully"}
+            # else:
+            #     response.status_code = 404
+            #     return {"detail": f"User '{user.name}' not found"}
+    except Exception as e:
+        return {"Error:" f"{e}"}
