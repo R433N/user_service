@@ -1,4 +1,4 @@
-from sqlalchemy import String, select, insert, delete, Column, UUID, Integer
+from sqlalchemy import String, select, insert, delete, update, Column, UUID, Integer
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
@@ -35,6 +35,7 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
+    jwt = Column(String, nullable=True, default=None)
 
 
 class UserRepository:
@@ -61,13 +62,19 @@ class UserRepository:
                     email=email,
                     password=hashed_password,
                     tier=tier,
+                    jwt=None,
                 )
             )
 
             # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(
-                id=user_id, name=name, email=email, password=hashed_password, tier=tier
+                id=user_id,
+                name=name,
+                email=email,
+                password=hashed_password,
+                tier=tier,
+                jwt=None,
             )
 
         except (
@@ -83,6 +90,10 @@ class UserRepository:
             self.session.rollback()
             ui.notify(f"Unexpected error: {e}")
             raise
+
+    async def update(self, id: uuid, token: str) -> None:
+        self.session.execute(update(User).where(User.id == id).values(jwt=token))
+        self.session.commit()
 
     async def delete(self, id: uuid) -> None:
         # user = await self.get_by_name(user_id)

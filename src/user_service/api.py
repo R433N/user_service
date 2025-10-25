@@ -146,6 +146,7 @@ async def list_users(
                 "exp": int(final_expiry.timestamp()),
             }
             token = jwt.encode(header, payload, key)
+            await user_repo.update(user_id, token)
             final_expiry_str = datetime.strftime(final_expiry, "%Y-%m-%d %H:%M:%S")
             result = {
                 "name": f"User name: {name}",
