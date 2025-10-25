@@ -163,17 +163,13 @@ async def list_users(
 @app.delete("/v2/authentications/")
 async def delete_authenticated_user(
     token: str,
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
         claims = jwt.decode(token, key)
+        user_id = uuid.UUID(claims["sub"])
         if claims.validate() == None:
-            claims["exp"] = 0
+            await user_repo.update(user_id, None)
             return
-
-            # if deleted:
-            #     return {"detail": f"User '{user.name}' deleted successfully"}
-            # else:
-            #     response.status_code = 404
-            #     return {"detail": f"User '{user.name}' not found"}
     except Exception as e:
         return {"Error:" f"{e}"}
