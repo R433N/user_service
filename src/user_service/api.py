@@ -8,6 +8,7 @@ import uuid
 from authlib.jose import jwt
 from typing import Dict
 from zoneinfo import ZoneInfo
+from fastapi import Query
 
 from decouple import config
 
@@ -162,7 +163,7 @@ async def list_users(
 
 @app.delete("/v2/authentications/")
 async def delete_authenticated_user(
-    token: str,
+    token: str = Query(..., alias="jwt"),
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
