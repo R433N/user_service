@@ -1,7 +1,9 @@
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from src.event_service.event_routes import app
+from src.event_service.event_routes import router
 
-
+app = FastAPI()
+app.include_router(router)
 
 client = TestClient(app)
 

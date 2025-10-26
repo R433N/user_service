@@ -11,7 +11,7 @@ class eventModel:
         self.payload = payload
         self.user = user
 
-    def _whatEvent(self, event: eventCreate) -> str:
+    def whatEvent(self, event: eventCreate) -> str:
         #Including what event has happened 
         if event.type == "text-highlight":
             content = event.payload.get("content", "")

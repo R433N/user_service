@@ -3,13 +3,13 @@
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Dict
-import uuid
+
 
 class eventCreate(BaseModel):
     when: datetime
     source: str
     type: str
     payload: Dict
-    user: uuid.UUID
+    user: str
 
     
