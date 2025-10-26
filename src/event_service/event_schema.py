@@ -3,6 +3,7 @@
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Dict
+from typing import Optional
 
 
 class eventCreate(BaseModel):
@@ -10,6 +11,6 @@ class eventCreate(BaseModel):
     source: str
     type: str
     payload: Dict
-    user: str
+    user: Optional[str] = None
 
     

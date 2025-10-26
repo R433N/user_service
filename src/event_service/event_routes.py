@@ -22,9 +22,9 @@ async def create_event(event: eventCreate, event_repo: EventRepository = Depends
 async def get_events(type: Optional[str] = None, source: Optional[str] = None, before: Optional[str] = None, after: Optional[str] = None, user: Optional[str] = None, event_repo: EventRepository = Depends(EventRepository)):
     try:
         events = await event_repo.get_events(type, source, before, after, user)
-        return events
+        return events 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500,detail=str(e))
 
 
 
