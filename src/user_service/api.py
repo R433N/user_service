@@ -129,7 +129,6 @@ async def list_users(
 ):
     try:
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
-        # now = datetime.now()
         utc_now = datetime.now(timezone.utc)
         local_time_zone = ZoneInfo("America/Vancouver")
         expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S").replace(
