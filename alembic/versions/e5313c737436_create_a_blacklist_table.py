@@ -27,7 +27,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.UUID(), nullable=False),
         sa.Column("jwt", sa.String(), nullable=True),
         sa.Column("active", sa.Integer(), default=1, nullable=False),
-        sa.Column("created_date", sa.String(), nullable=False),
+        sa.Column("created_date", sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], name="fk_token_user"),
     )

@@ -2,7 +2,13 @@ from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, Response
 import logging
 from admin.main import ui
-from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
+from .models.user import (
+    UserOut,
+    UserRepository,
+    UserSchema,
+    get_user_repository,
+)
+from .models.token import get_token_repository, TokenRepository
 
 from src.event_service.event_routes import router as events_router
 
@@ -24,7 +30,7 @@ with open("src/user_service/private_key.pem", "rb") as f:
     key = f.read()
 
 
-class Item(BaseModel):
+class TokenInput(BaseModel):
     name: str
     password: str
     expiry: str
@@ -135,8 +141,9 @@ def token_response(token: str):
 
 @app.post("/v2/authentications/", status_code=201)
 async def list_users(
-    body: Item,
+    body: TokenInput,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
         name = body.name
@@ -163,7 +170,7 @@ async def list_users(
                 "tier": int(user_tier),
             }
             token = jwt.encode(header, payload, key)
-            await user_repo.update(user_id, token)
+            await token_repo.create(user_id, token)
             final_expiry_str = datetime.strftime(final_expiry, "%Y-%m-%d %H:%M:%S")
             result = {
                 "name": f"User name: {name}",
@@ -181,12 +188,13 @@ async def list_users(
 async def delete_authenticated_user(
     token: str = Query(..., alias="jwt"),
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
         claims = jwt.decode(token, key)
         user_id = uuid.UUID(claims["sub"])
         if claims.validate() == None:
-            await user_repo.update(user_id, None)
+            await token_repo.deactivate_token(token)
             return
     except Exception as e:
         return {"Error:" f"{e}"}

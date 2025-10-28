@@ -91,10 +91,6 @@ class UserRepository:
             ui.notify(f"Unexpected error: {e}")
             raise
 
-    # async def update(self, id: uuid, token: str) -> None:
-    #     self.session.execute(update(User).where(User.id == id).values(jwt=token))
-    #     self.session.commit()
-
     async def delete(self, id: uuid) -> None:
         # user = await self.get_by_name(user_id)
         stmt = delete(User).where(User.id == id)
@@ -252,22 +248,3 @@ class FriendshipRepository:
 
 def get_friendship_repository(db: Session = Depends(get_db)) -> FriendshipRepository:
     return FriendshipRepository(db)
-
-
-class BlackList(Base):
-    __tablename__ = "BlackList"
-
-    name = Column(String, primary_key=True)
-
-
-class BlackListRepository:
-    def __init__(self, session):
-        self.session = session
-
-    async def create(self, token: str):
-        try:
-            self.session.execute(insert(BlackList).values(token=token))
-            self.session.commit()
-            return BlackList(token=token)
-        except Exception as e:
-            return e
