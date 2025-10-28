@@ -9,6 +9,7 @@ from authlib.jose import jwt
 from typing import Dict
 from zoneinfo import ZoneInfo
 from fastapi import Query
+from pydantic import BaseModel
 
 from decouple import config
 
@@ -18,6 +19,12 @@ rate_limit = 10
 
 with open("src/user_service/private_key.pem", "rb") as f:
     key = f.read()
+
+
+class Item(BaseModel):
+    name: str
+    password: str
+    expiry: str
 
 
 @app.post("/users/", status_code=201)
@@ -122,13 +129,16 @@ def token_response(token: str):
 
 @app.post("/v2/authentications/", status_code=201)
 async def list_users(
-    name: str,
-    password: str,
-    expiry: str,
+    body: Item,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     try:
+        name = body.name
+        password = body.password
+        expiry = body.expiry
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
+        user = await user_repo.get_by_user_id(user_id)
+        user_tier = getattr(user, "tier", 1)
         utc_now = datetime.now(timezone.utc)
         local_time_zone = ZoneInfo("America/Vancouver")
         expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S").replace(
@@ -144,6 +154,7 @@ async def list_users(
             payload = {
                 "sub": str(user_id),
                 "exp": int(final_expiry.timestamp()),
+                "tier": int(user_tier),
             }
             token = jwt.encode(header, payload, key)
             await user_repo.update(user_id, token)

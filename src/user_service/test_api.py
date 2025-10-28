@@ -109,20 +109,6 @@ def test_create_existing_user(client):
     assert second_response.json() == {"detail": "Item already exists"}
 
 
-# def test_exisiting_user(client):
-#     # arrange
-#     name = "James"
-#     password = "1234"
-#     expiry = "2025-10-17 8:31:31"
-#     # act
-#     response = client.post(
-#         "/v2/authentications/",
-#         json={"name": name, "password": password, "expiry": expiry},
-#     )
-#     # assert
-#     assert response.status_code == 201
-
-
 def test_verify_user():
     # arrange
     name = "James"
