@@ -187,12 +187,10 @@ async def list_users(
 @app.delete("/v2/authentications/")
 async def delete_authenticated_user(
     token: str = Query(..., alias="jwt"),
-    user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
         claims = jwt.decode(token, key)
-        user_id = uuid.UUID(claims["sub"])
         if claims.validate() == None:
             await token_repo.deactivate_token(token)
             return
