@@ -2,7 +2,10 @@ from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, Response
 import logging
 from admin.main import ui
-from .models.user import UserOut, UserRepository, UserSchema, get_user_repository, User
+from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
+
+from src.event_service.event_routes import router as events_router
+
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 from authlib.jose import jwt
@@ -73,6 +76,9 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
 
 
 ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+
+# include event service routes (v2 events)
+app.include_router(events_router)
 
 
 # Send friend request
