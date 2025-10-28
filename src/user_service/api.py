@@ -7,6 +7,8 @@ from .models.user import UserOut, UserRepository, UserSchema, get_user_repositor
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 
+from fastapi import Response, Query
+from .models.user import FriendRequestCreate
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -99,3 +101,102 @@ async def get_friends(user_id: str, repo: FriendshipRepository = Depends(get_fri
         for f in friends
     ]
     return {"friends": result}
+
+# v2 Friend request endpoints
+# Endpoint to get pending friend requests (incoming or outgoing)
+@app.get("/v2/users/{user_id}/friend-requests/")
+async def get_friend_requests(
+    user_id: str,     # Id of the user whose request we're analyzing
+    response: Response,
+    q: str = Query(..., pattern="^(incoming|outgoing)$"),   # Choosing between incoming or outgoing requests
+    repo: FriendshipRepository = Depends(get_friendship_repository),
+):
+    try:
+        # Find the pending requests based on the direction
+        user_uuid = uuid.UUID(user_id)
+        # Get pending requests
+        requests = await repo.get_pending_requests(user_uuid, direction=q)
+        # If no requests found, return 404
+        if not requests:
+            response.status_code = 404
+            return {"detail": "No pending friend requests found"}
+        # Otherwise, return the list of requests
+        return {"friend_requests": requests}
+    except Exception as e:
+        response.status_code = 400
+        return {"detail": str(e)}
+
+
+# Endpoint to create a new friend request
+@app.post("/v2/users/{user_id}/friend-requests/")
+async def create_friend_request(
+    user_id: str,       # Id of the user sending the request
+    request: FriendRequestCreate,       # Body containing the addressee id
+    repo: FriendshipRepository = Depends(get_friendship_repository)     
+):   
+    friendship = await repo.send_request(      # Call send_request method
+        requester_id=uuid.UUID(user_id),       # Requester is the user_id which is sending the request
+        addressee_id=uuid.UUID(request.to)     # Addressee is the "to" in the request body
+    )
+    # Return success response
+    return {
+        "detail": "Friend request sent",
+        "friendship_id": str(friendship.id),
+        "from": str(friendship.requester_id),
+        "to": str(friendship.addressee_id),
+        "sent_timestamp": friendship.sent_timestamp.isoformat(),
+        "status": friendship.status
+    }
+
+
+# Endpoint to accept or reject a pending friend request
+@app.put("/v2/users/{user_id}/friend-requests/{other_id}")
+async def update_friend_request(
+    user_id: str,   # Id of the user receiving the request
+    other_id: str,  # Id of the user who sent the request
+    body: dict,
+    response: Response,
+    repo: FriendshipRepository = Depends(get_friendship_repository),  
+):
+    """Receiver accepts or rejects a pending request"""
+    try:
+        action = body.get("action") 
+        # if action wasn't valid, return error
+        if action not in ["accept", "reject"]:
+            response.status_code = 400
+            return {"detail": "Invalid action. Must be 'accept' or 'reject'."}
+        # if the action is accept, call accept_request
+        if action == "accept":
+            await repo.accept_request(uuid.UUID(other_id), uuid.UUID(user_id))
+            return {"detail": "Friend request accepted"}
+        # otherwise, delete the request
+        else:
+            await repo.delete_request(uuid.UUID(other_id), uuid.UUID(user_id))
+            return {"detail": "Friend request rejected"}
+    except Exception as e:    # Catch any other errors
+        response.status_code = 400
+        return {"detail": str(e)}
+
+
+# Endpoint to cancel a pending friend request
+@app.delete("/v2/users/{user_id}/friend-requests/{other_id}")
+async def delete_friend_request(
+    user_id: str,     # Id of the requester (who wants to cancel their request)
+    other_id: str,    # Id of the adddressee
+    response: Response,
+    repo: FriendshipRepository = Depends(get_friendship_repository),
+):
+    """Requester cancels a pending request"""
+    try:
+        # Try to delete the pending request
+        deleted = await repo.delete_request(uuid.UUID(user_id), uuid.UUID(other_id))
+        # If no such pending request exists, return 404
+        if not deleted:
+            response.status_code = 404
+            return {"detail": "Friend request not found"}
+        # Otherwise, cancel the request
+        return {"detail": "Friend request cancelled"}
+    # Catch any other errors
+    except Exception as e:
+        response.status_code = 400
+        return {"detail": str(e)}

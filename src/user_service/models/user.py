@@ -7,6 +7,10 @@ from user_service.password import Password
 import re
 from nicegui import ui
 
+from sqlalchemy import DateTime
+from datetime import datetime
+from pydantic import BaseModel
+
 from sqlalchemy.exc import IntegrityError
 
 import uuid
@@ -148,6 +152,10 @@ class Friendship(Base):
     requester_id = Column(UUID(as_uuid=True), nullable=False)  # user who sends request
     addressee_id = Column(UUID(as_uuid=True), nullable=False)  # user who receives request
     status = Column(String, nullable=False, default="pending")  # pending or accepted
+    sent_timestamp = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+class FriendRequestCreate(BaseModel):
+    to: str  # UUID of the user you want to send a request to
 
 class FriendshipRepository:
     def __init__(self, session: Session):
@@ -197,6 +205,55 @@ class FriendshipRepository:
             )
         ).scalars().all()
         return friends
+
+    # Version2 related methods
+    # Get pending requests based on direction (incoming or outgoing)
+    async def get_pending_requests(self, user_id: uuid.UUID, direction: str):
+        if direction == "incoming":
+            # Requests where the user is the addressee
+            stmt = select(Friendship).where(
+                # Addressee is the user and status is pending
+                (Friendship.addressee_id == user_id) & (Friendship.status == "pending")
+            )
+        else:
+            # Requests where the user is the requester
+            stmt = select(Friendship).where(
+                # Requester is the user and status is pending
+                (Friendship.requester_id == user_id) & (Friendship.status == "pending")
+            )
+        
+        requests = self.session.scalars(stmt).all()
+        # Return the required data
+        return [
+            {
+                "id": str(f.id),
+                "from": str(f.requester_id),
+                "to": str(f.addressee_id),
+                "status": f.status,
+                "sent_timestamp": f.sent_timestamp.isoformat()
+            }
+            for f in requests
+        ]
+    # Delete a pending friend request
+    async def delete_request(self, requester_id: uuid.UUID, addressee_id: uuid.UUID):
+        # Find the pending friendship
+        friendship = self.session.execute(
+            # Conditions to find the pending request
+            select(Friendship).where(   
+                (Friendship.requester_id == requester_id)    # Requester matches with input
+                & (Friendship.addressee_id == addressee_id)  # Addressee matches with input
+                & (Friendship.status == "pending")           # Status is pending
+            )
+        ).scalar_one_or_none()     
+        
+        # If no such friendship exists, return False
+        if not friendship:
+            return False
+        # Delete the friendship and commit changes
+        self.session.delete(friendship)
+        self.session.commit()
+        return True
+    
 
 
 def get_friendship_repository(db: Session = Depends(get_db)) -> FriendshipRepository:
