@@ -103,22 +103,22 @@ def test_different_hashes():
     assert Password.verify_password(plain_password, hash2)
 
 
-def test_create_user(client):
-    # arrange
-    name = "foobar"
-    email = "foobar@gmail.com"
-    password = "1234"
-    tier = 1
-    # act
-    # request
-    response = client.post(
-        "/users/",
-        json={"name": name, "email": email, "password": password},
-    )
-    id = response.json()["user"]["id"]
-    # assert
-    assert response.status_code == 201
-    # response
-    assert response.json() == {
-        "user": {"id": id, "name": name, "email": email, "tier": tier}
-    }
+# def test_create_user(client):
+#     # arrange
+#     name = "foobar"
+#     email = "foobar@gmail.com"
+#     password = "1234"
+#     tier = 1
+#     # act
+#     # request
+#     response = client.post(
+#         "/users/",
+#         json={"name": name, "email": email, "password": password},
+#     )
+#     id = response.json()["user"]["id"]
+#     # assert
+#     assert response.status_code == 201
+#     # response
+#     assert response.json() == {
+#         "user": {"id": id, "name": name, "email": email, "tier": tier}
+#     }

@@ -36,6 +36,10 @@ class TokenInput(BaseModel):
     expiry: str
 
 
+class TokenDeleteInput(BaseModel):
+    jwt: str
+
+
 @app.post("/users/", status_code=201)
 async def create_user(
     user: UserSchema,
@@ -186,13 +190,15 @@ async def list_users(
 
 @app.delete("/v2/authentications/")
 async def delete_authenticated_user(
-    token: str = Query(..., alias="jwt"),
+    token: TokenDeleteInput,  # = Query(..., alias="jwt"),
+    # body: TokenDeleteInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    encoded = token.jwt
     try:
-        claims = jwt.decode(token, key)
+        claims = jwt.decode(encoded, key)
         if claims.validate() == None:
-            await token_repo.deactivate_token(token)
+            await token_repo.deactivate_token(encoded)
             return
     except Exception as e:
         return {"Error:" f"{e}"}
@@ -201,7 +207,7 @@ async def delete_authenticated_user(
 # test API
 @app.post("/v2/use_token/")
 async def consume_token(
-    token: str = Query(..., alias="jwt"),
+    token: TokenInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
