@@ -72,13 +72,21 @@ class TokenRepository:
             return e
 
     async def use_token(self, jwt: str):
-        stmt = self.session.execute(
-            select(Token).where(Token.jwt == jwt, Token.active == 1)
-        )
-        stmt.counter -= 1
-        self.session.commit()
-        if stmt.counter < 0:
+
+        token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
+        token_result = self.session.execute(token_query).scalar_one_or_none()
+
+        if token_result.counter <= 0:
             return Response(status_code=429)
+
+        stmt = (
+            update(Token)
+            .where(Token.jwt == jwt, Token.active == 1, Token.counter > 0)
+            .values(counter=token_result.counter - 1)
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
 
     async def rate_limit(self):
         stmt = self.session.execute(

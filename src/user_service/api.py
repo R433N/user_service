@@ -196,3 +196,19 @@ async def delete_authenticated_user(
             return
     except Exception as e:
         return {"Error:" f"{e}"}
+
+
+# test API
+@app.post("/v2/use_token/")
+async def consume_token(
+    token: str = Query(..., alias="jwt"),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    try:
+        claims = jwt.decode(token, key)
+        if claims.validate() == None:
+            await token_repo.use_token(token)
+            return
+
+    except Exception as e:
+        return e
