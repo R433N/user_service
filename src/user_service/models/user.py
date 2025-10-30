@@ -232,18 +232,9 @@ class UserOut(BaseModel):
     @classmethod
     def from_db_model(cls, user: User) -> "UserOut":
         """Create a UserOut from a User"""
-<<<<<<< HEAD
-        return cls(
-            id=str(user.id),
-            name=user.name,
-            email=user.email,
-        )
-        
-=======
         return cls(id=str(user.id), name=user.name, email=user.email, tier=user.tier)
 
 
->>>>>>> main
 # Friendship System
 class Friendship(Base):
     __tablename__ = "friendships"

@@ -3,7 +3,7 @@ import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request
+from fastapi import FastAPI, Depends, Response, Request, Header
 
 import logging
 from admin.main import ui
@@ -32,6 +32,15 @@ rate_limit = 10
 
 with open("src/user_service/private_key.pem", "rb") as f:
     key = f.read()
+
+def require_token(authorization: str = Header(None)):
+    """THis used the fastapi import header, basiucally it checks
+    if there is a token for the authenticated user endpoints that i Created
+    In V2 -Jake"""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise Exception("Unauthorized: missing token")
+    return authorization.replace("Bearer ", "").strip()
+
 
 
 class TokenInput(BaseModel):
@@ -146,7 +155,6 @@ async def get_friends(
     return {"friends": result}
 
 
-<<<<<<< HEAD
 # ------------------------------------------------------------
 #          Version 2 endpoints for API
 #               Let us Rest Issue
@@ -168,9 +176,7 @@ async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)
 #Get user by id /v2/users/{user_id}
 @app.get("/v2/users/{user_id}")
 async def get_user_by_id_v2(user_id: str, user_repo: UserRepository = Depends(get_user_repository)):
-    """
-    Get a single user by their unique id.
-    """
+   # grab the user bu the ID
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         return {"detail": "User not found"}
@@ -196,9 +202,7 @@ async def create_user_v2(
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    """
-    Create a new user with a unique name and email.
-    """
+    # create user to check
     try:
         new_user = await user_repo.create(user.name, user.email, user.password)
         return {"user": UserOut.from_db_model(new_user)}
@@ -216,11 +220,13 @@ async def update_user_v2(
     updates: dict,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_user_id: str = Depends(require_token),
 ):
-    """
-    Update user info (only fields included in the JSON body will be changed).
-    Password and id fields are ignored.
-    """
+    #allow people loggeg in to update themselves
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to update this user"}
+
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         response.status_code = 404
@@ -234,25 +240,25 @@ async def update_user_v2(
     if not updated_user:
         response.status_code = 404
         return {"detail": "User not found"}
+
     return {"user": UserOut.from_db_model(updated_user)}
 
 
-#Password can be changed with a new_password
+
+# Change password (authenticated)
 @app.post("/v2/users/{user_id}/change-password")
 async def change_password_v2(
     user_id: str,
     body: dict,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_user_id: str = Depends(require_token),
 ):
-    """
-    Change a user's password by verifying the current password first.
-    Expected JSON body:
-    {
-        "password": "<old_password>",
-        "new_password": "<new_password>"
-    }
-    """
+    # change the password afeter we can verify that the old one mathced
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to change this user's password"}
+
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         response.status_code = 404
@@ -272,21 +278,24 @@ async def change_password_v2(
 
 
 
-#Delete user (authenticated) /v2/users/{user_id}
+#delete user (authenticated)
 @app.delete("/v2/users/{user_id}")
 async def delete_user_v2(
     user_id: str,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_user_id: str = Depends(require_token),
 ):
-    """
-    Delete a user and related data, doesnt send the whole  json anymore
-    since we are deleting by the USER ID instead
-    """
+    # checks if its equal or not and will not allow unautharized to delete data
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to delete this user"}
+
     deleted = await user_repo.delete_by_id(user_id)
     if not deleted:
         response.status_code = 404
         return {"detail": f"User {user_id} not found"}
+
     return {"detail": f"User {user_id} deleted successfully"}
 
 
@@ -296,8 +305,7 @@ async def delete_user_v2(
 # FRIEND ENDPOINTS
 
 
-# AVATAR ENDPOINTS
-=======
+# token endpoints
 def token_response(token: str):
     return {"access_token": token}
 
@@ -380,4 +388,3 @@ async def consume_token(
 
     except Exception as e:
         return e
->>>>>>> main
