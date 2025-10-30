@@ -23,8 +23,16 @@ logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
 
-with open("src/user_service/private_key.pem", "rb") as f:
-    key = f.read()
+# with open("src/user_service/private_key.pem", "rb") as f:
+#     key = f.read()
+
+
+def get_private_key():
+    global private_key
+    if private_key is None:
+        with open("src/user_service/private_key.pem", "rb") as f:
+            private_key = f.read()
+    return private_key
 
 
 class TokenInput(BaseModel):
