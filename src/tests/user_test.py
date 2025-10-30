@@ -1,8 +1,18 @@
-from user_service.password import Password
 import sys
 import os
+import pytest
+from datetime import datetime, timezone, timedelta
+import uuid
+import user_service.api as api
+from starlette.responses import Response
+
+
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from user_service.password import Password
+
+from user_service.password import Password
+
 
 
 def test_valid_password():
@@ -95,3 +105,24 @@ def test_different_hashes():
     assert hash1 != hash2
     assert Password.verify_password(plain_password, hash1)
     assert Password.verify_password(plain_password, hash2)
+
+
+# def test_create_user(client):
+#     # arrange
+#     name = "foobar"
+#     email = "foobar@gmail.com"
+#     password = "1234"
+#     tier = 1
+#     # act
+#     # request
+#     response = client.post(
+#         "/users/",
+#         json={"name": name, "email": email, "password": password},
+#     )
+#     id = response.json()["user"]["id"]
+#     # assert
+#     assert response.status_code == 201
+#     # response
+#     assert response.json() == {
+#         "user": {"id": id, "name": name, "email": email, "tier": tier}
+#     }
