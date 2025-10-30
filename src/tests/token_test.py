@@ -1,0 +1,103 @@
+import pytest
+from datetime import datetime, timezone
+from uuid import uuid4
+from sqlalchemy import create_engine, text
+from user_service.models.token import TokenRepository, get_token_repository
+from user_service.models.user import Base
+from sqlalchemy.orm import Session
+from user_service.api import app
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture(scope="function")
+def engine():
+    engine = create_engine("sqlite:///:memory:?check_same_thread=False")
+    Base.metadata.create_all(bind=engine)
+    yield engine
+
+
+@pytest.fixture(scope="function")
+def session(engine):
+    conn = engine.connect()
+    conn.begin()
+    db = Session(bind=conn)
+    yield db
+    db.rollback()
+    conn.close()
+
+
+@pytest.fixture(scope="function")
+def repo(session):
+    yield TokenRepository(session)
+
+
+@pytest.fixture(scope="function")
+def client(repo):
+    app.dependency_overrides[get_token_repository] = lambda: repo
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(scope="function")
+def token_repo(session):
+    yield TokenRepository(session)
+
+
+@pytest.fixture(scope="function")
+def created_user(session):
+    user_data = {
+        "id": str(uuid4()),
+        "name": "foo",
+        "email": "foo@gmail.com",
+        "tier": 1,
+    }
+    session.execute(
+        text(
+            "INSERT INTO users (id, name, email, password, tier) VALUES (:id, :name, :email, '1234', :tier)"
+        ),
+        user_data,
+    )
+    session.commit()
+    return user_data
+
+
+@pytest.fixture(scope="function")
+def created_token(session, created_user):
+    user_id = created_user["id"]
+    token_id = str(uuid4())
+    token_data = {
+        "id": token_id,
+        "user_id": user_id,  # created_user["id"],
+        "jwt": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMzEwMmEzYi1iYjA5LTRlY2YtOGJmZS1mNjA5ZTdiY2ZkZjYiLCJleHAiOjE3NjE4NDY4MTUsInRpZXIiOjF9.yKqJVJFYakTMAuH6Qq3uIEVB_2jX2SQJGLK4QG0OpFBS3xVY-0pbzBLxbjzer-COm5v_fN2K83dbmfzJFOv6Vb6mzWD7WZT3wQYvp2p44JGYO-fSEwCfvSUgYkJfSgW9vFoV9xLj6eFLEewTkTe3LF0GJd4ItfYFuhKj-dgLFVIiL1Fd_bQvbR9IbCClzzswa0W0OHoM0ESY7a_5O5trsgi7iGEojgqlFnev7uignNpbDWClYEkfwBDtAiZHm-uDVFIX6z4cn4ccp5jwzRoAERfks9MNHErSq2Z1OvQ0NjNmMxGeqedWXbLGjchu9zEoyBlQgIE6bwplj_LptBuWGMtuR2sDRi4A4kVzBXc-FTU6IBowRaJbTV7tDVCY_y4nWRzFltJ9CAQJLTiucDIdb5I1Qhp_Dav7RhiBUK5K1BrDGwaCu58iNV2Tb4kk61jK3HE2RjWP3SCj2DBMZQMgY8MRpVxMpPqy-YvsGeCD40dN0d8CkIrj4vQMT17zJovxgcdVuO_7mn9turjaKAJy3gC9hVYwmAPYAyWMpsdrysb9InNM-_GPGwO1dLoGL1_gEzgFcjaSdE3rmrHJz124FjXSMe6mgOfkqugQ9MzrQNGbbhs_MV1cbwF5fOmeT4UkEBX29Kgj-tVSrkV1Eybam98q-rH856p4orNB1vST7ns",
+        "active": 1,
+        "created_date": datetime.now(timezone.utc),
+    }
+
+    session.execute(
+        text(
+            """
+            INSERT INTO token (id, user_id, jwt, active, created_date)
+            VALUES (:id, :user_id, :jwt, :active, :created_date)
+            """
+        ),
+        token_data,
+    )
+    session.commit()
+
+    return token_data
+
+
+def test_deactivate_token_sets_active_to_0(token_repo, session, created_token):
+    # arrange
+    jwt_value = created_token["jwt"]
+
+    # act
+    token_repo.deactivate_token(jwt_value)
+
+    # assert
+    row = session.execute(
+        text("SELECT active FROM token WHERE jwt = :jwt"),
+        {"jwt": jwt_value},
+    ).fetchone()
+    assert row is not None
+    assert row[0] == 0

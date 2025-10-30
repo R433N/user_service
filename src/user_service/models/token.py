@@ -9,6 +9,8 @@ from sqlalchemy import (
     DateTime,
 )
 
+from user_service.models.user import Base
+
 from fastapi import Depends, Response
 from datetime import datetime, timezone
 from sqlalchemy.orm import declarative_base, Session
@@ -18,7 +20,7 @@ import time
 
 import uuid
 
-Base = declarative_base()
+# Base = declarative_base()
 
 
 class Token(Base):
@@ -56,7 +58,7 @@ class TokenRepository:
         except Exception as e:
             return e
 
-    async def deactivate_token(self, token: str):
+    def deactivate_token(self, token: str):
         try:
             stmt = update(Token).where(Token.jwt == token).values(active=0)
             result = self.session.execute(stmt)
