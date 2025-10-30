@@ -24,7 +24,9 @@ app = FastAPI()
 rate_limit = 10
 
 # with open("src/user_service/private_key.pem", "rb") as f:
-#     key = f.read()
+#     private_key = f.read()
+
+private_key = None
 
 
 def get_private_key():
@@ -170,6 +172,7 @@ async def list_users_token(
 
         max_duration = utc_now + timedelta(hours=1)
         final_expiry = min(expiry_utc, max_duration).replace(microsecond=0)
+        private_key = get_private_key()
 
         if user_id is not None:
             header = {"alg": "RS256"}
@@ -195,6 +198,7 @@ async def delete_authenticated_user(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
+    private_key = get_private_key()
     try:
         claims = jwt.decode(encoded, private_key)
         if claims.validate() is None:
@@ -212,6 +216,7 @@ async def consume_token(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
+    private_key = get_private_key()
     try:
         if encoded == "":
             return await token_repo.use_token(encoded, request.client.host)
