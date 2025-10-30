@@ -29,7 +29,6 @@ class Token(Base):
     jwt = Column(String, nullable=False, default=None)
     active = Column(Integer, nullable=False, default=1)
     created_date = Column(DateTime, nullable=False)
-    counter = Column(Integer, nullable=False, default=0)
 
 
 class TokenRepository:
@@ -71,7 +70,7 @@ class TokenRepository:
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
-        if token_result == None:
+        if token_result is None:
             is_token_valid = rate_limit(ip_address, 0)
         else:
             user_stmt = (
@@ -83,16 +82,10 @@ class TokenRepository:
             self.session.commit()
             is_token_valid = rate_limit(token_result.id, user_result.tier)
 
-        if is_token_valid == False:
+        if not is_token_valid:
             return Response(status_code=429)
 
         return True
-
-    async def rate_limit(self):
-        self.session.execute(
-            update(Token).where(Token.active == 1).values(counter=2 * Token.tier)
-        )
-        self.session.commit()
 
 
 store = {}
