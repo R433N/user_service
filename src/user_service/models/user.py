@@ -1,4 +1,4 @@
-from sqlalchemy import String, select, insert, delete, update, Column, UUID, Integer
+from sqlalchemy import String, select, insert, delete, Column, UUID, Integer
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
