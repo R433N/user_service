@@ -76,13 +76,7 @@ async def user_list(user_repo: UserRepository) -> None:
 
     # Add id and email columns
     columns = [
-        {
-            "name": "id",
-            "label": "Id",
-            "field": "id",
-            "required": True,
-            "align": "left",
-        },
+        {"name": "id", "label": "Id", "field": "id", "required": True, "align": "left"},
         {
             "name": "name",
             "label": "Name",
@@ -94,6 +88,13 @@ async def user_list(user_repo: UserRepository) -> None:
             "name": "email",
             "label": "Email",
             "field": "email",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "tier",
+            "label": "Tier",
+            "field": "tier",
             "required": True,
             "align": "left",
         },
