@@ -9,12 +9,18 @@ from sqlalchemy import (
     DateTime,
 )
 
-from fastapi import Depends, Response
-from datetime import datetime, timezone
-from sqlalchemy.orm import declarative_base, Session
+import threading
+from fastapi import FastAPI, Depends, Response, Request
+from datetime import datetime, timezone, timedelta
+from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from shared.database import get_db
+from pydantic import BaseModel, EmailStr
+from user_service.password import Password
 from user_service.models.user import User
+import re
+from nicegui import ui
 import time
+from sqlalchemy.exc import IntegrityError
 
 import uuid
 
@@ -29,7 +35,6 @@ class Token(Base):
     jwt = Column(String, nullable=False, default=None)
     active = Column(Integer, nullable=False, default=1)
     created_date = Column(DateTime, nullable=False)
-    counter = Column(Integer, nullable=False, default=0)
 
 
 class TokenRepository:
@@ -71,7 +76,7 @@ class TokenRepository:
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
-        if token_result is None:
+        if token_result == None:
             is_token_valid = rate_limit(ip_address, 0)
         else:
             user_stmt = (
@@ -83,16 +88,10 @@ class TokenRepository:
             self.session.commit()
             is_token_valid = rate_limit(token_result.id, user_result.tier)
 
-        if not is_token_valid:
+        if is_token_valid == False:
             return Response(status_code=429)
 
         return True
-
-    async def rate_limit(self):
-        self.session.execute(
-            update(Token).where(Token.active == 1).values(counter=2 * Token.tier)
-        )
-        self.session.commit()
 
 
 store = {}
