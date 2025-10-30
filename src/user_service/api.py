@@ -15,11 +15,9 @@ from src.event_service.event_routes import router as events_router
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 from authlib.jose import jwt
-from typing import Dict
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from decouple import config
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -174,12 +172,7 @@ async def list_users(
             }
             token = jwt.encode(header, payload, key)
             await token_repo.create(user_id, token)
-            final_expiry_str = datetime.strftime(final_expiry, "%Y-%m-%d %H:%M:%S")
             result = {
-                # "name": f"User name: {name}",
-                # "password": f"Password: {password}",
-                # "expiry": f"date: {final_expiry_str}",
-                # "claim": f"issue: {claim_result}",
                 "token": {token},
             }
             return {"result": result}
@@ -189,14 +182,14 @@ async def list_users(
 
 @app.delete("/v2/authentications/")
 async def delete_authenticated_user(
-    token: TokenDeleteInput,  # = Query(..., alias="jwt"),
+    token: TokenDeleteInput,
     # body: TokenDeleteInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
     try:
         claims = jwt.decode(encoded, key)
-        if claims.validate() == None:
+        if claims.validate() is None:
             await token_repo.deactivate_token(encoded)
             return
     except Exception as e:
@@ -215,7 +208,7 @@ async def consume_token(
         if encoded == "":
             return await token_repo.use_token(encoded, request.client.host)
         claims = jwt.decode(encoded, key)
-        if claims.validate() == None:
+        if claims.validate() is None:
             return await token_repo.use_token(encoded, request.client.host)
 
     except Exception as e:
