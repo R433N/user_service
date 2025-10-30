@@ -1,8 +1,8 @@
 import pytest
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import create_engine, text
-from user_service.models.token import TokenRepository, get_token_repository
+from sqlalchemy import create_engine, text, select
+from user_service.models.token import TokenRepository, get_token_repository, Token
 from user_service.models.user import Base
 from sqlalchemy.orm import Session
 from user_service.api import app
@@ -87,7 +87,7 @@ def created_token(session, created_user):
     return token_data
 
 
-def test_deactivate_token_sets_active_to_0(token_repo, session, created_token):
+def test_deactivate_valid_token(token_repo, session, created_token):
     # arrange
     jwt_value = created_token["jwt"]
 
@@ -95,9 +95,66 @@ def test_deactivate_token_sets_active_to_0(token_repo, session, created_token):
     token_repo.deactivate_token(jwt_value)
 
     # assert
-    row = session.execute(
-        text("SELECT active FROM token WHERE jwt = :jwt"),
-        {"jwt": jwt_value},
-    ).fetchone()
-    assert row is not None
-    assert row[0] == 0
+    stmt = session.execute(
+        select(Token.active).where(Token.jwt == jwt_value)
+    ).scalar_one_or_none()
+    assert stmt is not None
+    assert stmt == 0
+
+
+def test_deactivate_nonexistent_token(token_repo, session):
+    # arrange
+    jwt_value = ""
+
+    # act
+    token_repo.deactivate_token(jwt_value)
+
+    # assert
+    stmt = session.execute(
+        select(Token.active).where(Token.jwt == jwt_value)
+    ).scalar_one_or_none()
+    assert stmt is None
+
+
+def test_deactivate_already_inactive_token(token_repo, session):
+    # arrange:
+    jwt_value = f"inactive-{uuid4()}"
+    session.execute(
+        text(
+            "INSERT INTO token (id, user_id, jwt, active, created_date) "
+            "VALUES (:id, :user_id, :jwt, :active, :created_date)"
+        ),
+        {
+            "id": str(uuid4()),
+            "user_id": str(uuid4()),
+            "jwt": jwt_value,
+            "active": 0,
+            "created_date": datetime.now(timezone.utc),
+        },
+    )
+    session.commit()
+
+    # act
+    token_repo.deactivate_token(jwt_value)
+
+    # assert
+    stmt = session.execute(
+        select(Token.active).where(Token.jwt == jwt_value)
+    ).scalar_one_or_none()
+    assert stmt is not None
+    assert stmt == 0
+
+
+def test_is_deactivate_token_saved(token_repo, session, created_token):
+    # arrange
+    jwt_value = created_token["jwt"]
+
+    # act
+    token_repo.deactivate_token(jwt_value)
+
+    # assert
+    stmt = session.execute(
+        select(Token.active).where(Token.jwt == jwt_value)
+    ).scalar_one_or_none()
+    assert stmt is not None
+    assert stmt == 0
