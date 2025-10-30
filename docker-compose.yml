@@ -14,6 +14,16 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data # Persists data to a named volume
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"  # default Redis port
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+      start_period: 10s
+      timeout: 5s
   web:
     build: .
     depends_on:
@@ -26,6 +36,8 @@ services:
       DATABASE_HOST: db # The service name of your Postgres container
       DATABASE_USER: ${POSTGRES_USER}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     develop:
       watch:
         - action: sync+restart

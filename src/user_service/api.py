@@ -7,6 +7,7 @@ from .models.user import UserOut, UserRepository, UserSchema, get_user_repositor
 from src.event_service.event_routes import router as events_router
 
 from .models.user import get_friendship_repository, FriendshipRepository
+from src.event_service.user_analytics.analytics_routes import router as analytics_router
 import uuid
 
 
@@ -63,6 +64,8 @@ ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
 
 # include event service routes (v2 events)
 app.include_router(events_router)
+#include analytics routes
+app.include_router(analytics_router)
 
 # Send friend request
 @app.post("/friend-request/")
