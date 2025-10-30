@@ -141,7 +141,7 @@ def token_response(token: str):
 
 
 @app.post("/v2/authentications/", status_code=201)
-async def list_users(
+async def list_users_token(
     body: TokenInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
