@@ -1,4 +1,6 @@
-import sys, os
+import sys
+import os
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import pytest
@@ -12,6 +14,7 @@ from src.user_service.api import app
 
 
 # fixtures made by teacher
+
 
 @pytest.fixture(scope="function")
 def engine():
@@ -68,7 +71,8 @@ def created_user(session):
 #     Tests for V2 endpoints
 # -----------------------
 
-#list all the users
+# list all the users
+
 
 def test_list_users_v2_empty(client):
     """return that its an empty list if they dont exist"""
@@ -109,6 +113,7 @@ def test_list_users_v2_with_users(client, session):
 
 # get by id, failign a bunch so doubke check
 
+
 def test_get_user_by_id_v2_found(client, created_user):
     """this will get by Id and then return the users associated"""
     uid = created_user["id"]
@@ -131,6 +136,7 @@ def test_get_user_by_id_v2_not_found(client):
 
 # 2 get by name tests
 
+
 def test_get_user_by_name_v2_found(client, created_user):
     """find the user ny the username"""
 
@@ -151,13 +157,14 @@ def test_get_user_by_name_v2_not_found(client):
     assert response.json() == {"detail": "User not found"}
 
 
-#2 creating user tests
+# 2 creating user tests
+
 
 def test_create_user_v2_success(client):
     """create a new user and it is a success"""
     payload = {"name": "Bob", "email": "bob@example.com", "password": "secret"}
     resp = client.post("/v2/users/", json=payload)
-    
+
     assert resp.status_code == 201
     data = resp.json()["user"]
 
@@ -175,7 +182,8 @@ def test_create_user_v2_conflict(client):
     assert resp2.json() == {"detail": "User already exists"}
 
 
-#updating user test
+# updating user test
+
 
 def test_update_user_v2_not_found(client):
     """we are trying to update nonexistent user
@@ -187,18 +195,19 @@ def test_update_user_v2_not_found(client):
     assert resp.json() == {"detail": "User not found"}
 
 
+# changing password test
 
-#changing password test
 
 def test_change_password_v2_success(client, created_user):
     """we can change the password when authentication is good"""
     uid = created_user["id"]
     payload = {"password": "1234", "new_password": "5678"}
     headers = {"Authorization": f"Bearer {uid}"}
-    resp = client.post(f"/v2/users/{uid}/change-password", json=payload, headers=headers)
+    resp = client.post(
+        f"/v2/users/{uid}/change-password", json=payload, headers=headers
+    )
     assert resp.status_code == 200
     assert resp.json() == {"detail": "Password updated successfully"}
-
 
 
 def test_change_password_v2_incorrect(client, created_user):
@@ -206,22 +215,24 @@ def test_change_password_v2_incorrect(client, created_user):
     uid = created_user["id"]
     payload = {"password": "wrongpw", "new_password": "whatever"}
     headers = {"Authorization": f"Bearer {uid}"}
-    resp = client.post(f"/v2/users/{uid}/change-password", json=payload, headers=headers)
+    resp = client.post(
+        f"/v2/users/{uid}/change-password", json=payload, headers=headers
+    )
     assert resp.status_code in [200, 401]
     assert "Incorrect" in resp.json()["detail"]
 
 
 # deleteing user tests
 
+
 def test_delete_user_v2_success(client, created_user):
     """Delete existing user by ID"""
-    
+
     uid = created_user["id"]
     headers = {"Authorization": f"Bearer {uid}"}
     resp = client.delete(f"/v2/users/{uid}", headers=headers)
     assert resp.status_code == 200
     assert "deleted successfully" in resp.json()["detail"]
-
 
 
 def test_delete_user_v2_not_found(client):
@@ -231,4 +242,3 @@ def test_delete_user_v2_not_found(client):
     resp = client.delete(f"/v2/users/{uid}", headers=headers)
     assert resp.status_code in [200, 404]
     assert "not found" in resp.json()["detail"]
-

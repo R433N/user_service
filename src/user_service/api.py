@@ -1,5 +1,6 @@
+import sys
+import os
 
-import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
@@ -41,6 +42,7 @@ def get_private_key():
             private_key = f.read()
     return private_key
 
+
 def require_token(authorization: str = Header(None)):
     """THis used the fastapi import header, basiucally it checks
     if there is a token for the authenticated user endpoints that i Created
@@ -48,7 +50,6 @@ def require_token(authorization: str = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise Exception("Unauthorized: missing token")
     return authorization.replace("Bearer ", "").strip()
-
 
 
 class TokenInput(BaseModel):
@@ -60,7 +61,8 @@ class TokenInput(BaseModel):
 class TokenDeleteInput(BaseModel):
     jwt: str
 
-#--------------------------------------
+
+# --------------------------------------
 #           Original endpoints
 
 
@@ -170,10 +172,9 @@ async def get_friends(
 # USER ENDPOINTS
 
 
-#List users /v2/users/
+# List users /v2/users/
 @app.get("/v2/users/")
 async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)):
-
     "First Endpoint: Returns the list of users without the passwords"
     user_models = await user_repo.get_all()
     users_out = []
@@ -181,18 +182,24 @@ async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)
         users_out.append(UserOut.from_db_model(model))
     return {"users": users_out}
 
-#Get user by id /v2/users/{user_id}
+
+# Get user by id /v2/users/{user_id}
 @app.get("/v2/users/{user_id}")
-async def get_user_by_id_v2(user_id: str, user_repo: UserRepository = Depends(get_user_repository)):
-   # grab the user bu the ID
+async def get_user_by_id_v2(
+    user_id: str, user_repo: UserRepository = Depends(get_user_repository)
+):
+    # grab the user bu the ID
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         return {"detail": "User not found"}
     return {"user": UserOut.from_db_model(user)}
 
-#Get user by name /v2/users/{user_name}
+
+# Get user by name /v2/users/{user_name}
 @app.get("/v2/users/by-name/{user_name}")
-async def get_user_by_name_v2(user_name: str, user_repo: UserRepository = Depends(get_user_repository)):
+async def get_user_by_name_v2(
+    user_name: str, user_repo: UserRepository = Depends(get_user_repository)
+):
     """
     Get a user by their name (case insensitive).
     """
@@ -202,7 +209,7 @@ async def get_user_by_name_v2(user_name: str, user_repo: UserRepository = Depend
     return {"user": UserOut.from_db_model(user)}
 
 
-#Create user /v2/users/
+# Create user /v2/users/
 # pretty much identical to user 1 just changed return statement
 @app.post("/v2/users/", status_code=201)
 async def create_user_v2(
@@ -217,11 +224,10 @@ async def create_user_v2(
     except Exception:
         response.status_code = 409
         return {"detail": "User already exists"}
-    
 
 
-#Update user (authenticated) /v2/users/{user_id}
-# needs to receive data in JSON form but we need to 
+# Update user (authenticated) /v2/users/{user_id}
+# needs to receive data in JSON form but we need to
 @app.put("/v2/users/{user_id}")
 async def update_user_v2(
     user_id: str,
@@ -230,7 +236,7 @@ async def update_user_v2(
     user_repo: UserRepository = Depends(get_user_repository),
     token_user_id: str = Depends(require_token),
 ):
-    #allow people loggeg in to update themselves
+    # allow people loggeg in to update themselves
     if token_user_id != user_id:
         response.status_code = 403
         return {"detail": "Not authorized to update this user"}
@@ -250,7 +256,6 @@ async def update_user_v2(
         return {"detail": "User not found"}
 
     return {"user": UserOut.from_db_model(updated_user)}
-
 
 
 # Change password (authenticated)
@@ -284,9 +289,7 @@ async def change_password_v2(
     return {"detail": "Password updated successfully"}
 
 
-
-
-#delete user (authenticated)
+# delete user (authenticated)
 @app.delete("/v2/users/{user_id}")
 async def delete_user_v2(
     user_id: str,
