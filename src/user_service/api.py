@@ -316,6 +316,8 @@ def token_response(token: str):
 
 
 @app.post("/v2/authentications/", status_code=201)
+# This API is used when a user logs in using their new jwt token.
+# This also handles authentication, creating token, and databse updating
 async def list_users_token(
     body: TokenInput,
     user_repo: UserRepository = Depends(get_user_repository),
@@ -360,6 +362,7 @@ async def list_users_token(
 
 
 @app.delete("/v2/authentications/")
+# This function deletes a user when the user is verified
 async def delete_authenticated_user(
     token: TokenDeleteInput,
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -378,6 +381,7 @@ async def delete_authenticated_user(
 
 # test API
 @app.post("/v2/use_token/")
+# This function verify users' token and provide a certain amount of authentication based on their tier
 async def consume_token(
     token: TokenDeleteInput,
     request: Request,

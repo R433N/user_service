@@ -25,7 +25,7 @@ import uuid
 
 class Token(Base):
     __tablename__ = "token"
-
+    __table_args__ = {"extend_existing": True}
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), nullable=False)
     jwt = Column(String, nullable=False, default=None)

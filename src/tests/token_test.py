@@ -286,7 +286,7 @@ def test_different_ips(token_repo):
     assert second_ip_second.status_code == 429
 
 
-def test_use_token_no_jwt_rate_limited_after_many_calls(client):
+def test_rate_limite_after_many_calls(client):
     # arrange
     store.clear()
 
