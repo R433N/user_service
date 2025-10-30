@@ -1,3 +1,6 @@
+import sys, os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 from fastapi import FastAPI, Depends, Response
 import logging
 
@@ -12,6 +15,9 @@ import uuid
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
+
+#--------------------------------------
+#           Original endpoints
 
 
 @app.post("/users/", status_code=201)
@@ -104,3 +110,155 @@ async def get_friends(user_id: str, repo: FriendshipRepository = Depends(get_fri
         for f in friends
     ]
     return {"friends": result}
+
+
+# ------------------------------------------------------------
+#          Version 2 endpoints for API
+#               Let us Rest Issue
+
+# USER ENDPOINTS
+
+
+#List users /v2/users/
+@app.get("/v2/users/")
+async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)):
+
+    "First Endpoint: Returns the list of users without the passwords"
+    user_models = await user_repo.get_all()
+    users_out = []
+    for model in user_models:
+        users_out.append(UserOut.from_db_model(model))
+    return {"users": users_out}
+
+#Get user by id /v2/users/{user_id}
+@app.get("/v2/users/{user_id}")
+async def get_user_by_id_v2(user_id: str, user_repo: UserRepository = Depends(get_user_repository)):
+    """
+    Get a single user by their unique id.
+    """
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        return {"detail": "User not found"}
+    return {"user": UserOut.from_db_model(user)}
+
+#Get user by name /v2/users/{user_name}
+@app.get("/v2/users/by-name/{user_name}")
+async def get_user_by_name_v2(user_name: str, user_repo: UserRepository = Depends(get_user_repository)):
+    """
+    Get a user by their name (case insensitive).
+    """
+    user = await user_repo.get_by_name(user_name)
+    if not user:
+        return {"detail": "User not found"}
+    return {"user": UserOut.from_db_model(user)}
+
+
+#Create user /v2/users/
+# pretty much identical to user 1 just changed return statement
+@app.post("/v2/users/", status_code=201)
+async def create_user_v2(
+    user: UserSchema,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    """
+    Create a new user with a unique name and email.
+    """
+    try:
+        new_user = await user_repo.create(user.name, user.email, user.password)
+        return {"user": UserOut.from_db_model(new_user)}
+    except Exception:
+        response.status_code = 409
+        return {"detail": "User already exists"}
+    
+
+
+#Update user (authenticated) /v2/users/{user_id}
+# needs to receive data in JSON form but we need to 
+@app.put("/v2/users/{user_id}")
+async def update_user_v2(
+    user_id: str,
+    updates: dict,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    """
+    Update user info (only fields included in the JSON body will be changed).
+    Password and id fields are ignored.
+    """
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+
+    # Remove restricted fields
+    updates.pop("password", None)
+    updates.pop("id", None)
+
+    updated_user = await user_repo.update_user(user_id, updates)
+    if not updated_user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+    return {"user": UserOut.from_db_model(updated_user)}
+
+
+#Password can be changed with a new_password
+@app.post("/v2/users/{user_id}/change-password")
+async def change_password_v2(
+    user_id: str,
+    body: dict,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    """
+    Change a user's password by verifying the current password first.
+    Expected JSON body:
+    {
+        "password": "<old_password>",
+        "new_password": "<new_password>"
+    }
+    """
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+
+    old_pw = body.get("password")
+    new_pw = body.get("new_password")
+
+    valid = await user_repo.verify_password(user, old_pw)
+    if not valid:
+        response.status_code = 401
+        return {"detail": "Incorrect current password"}
+
+    await user_repo.update_password(user_id, new_pw)
+    return {"detail": "Password updated successfully"}
+
+
+
+
+#Delete user (authenticated) /v2/users/{user_id}
+@app.delete("/v2/users/{user_id}")
+async def delete_user_v2(
+    user_id: str,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    """
+    Delete a user and related data, doesnt send the whole  json anymore
+    since we are deleting by the USER ID instead
+    """
+    deleted = await user_repo.delete_by_id(user_id)
+    if not deleted:
+        response.status_code = 404
+        return {"detail": f"User {user_id} not found"}
+    return {"detail": f"User {user_id} deleted successfully"}
+
+
+# FRIEND REQUESTS ENDPOINTS
+
+
+# FRIEND ENDPOINTS
+
+
+# AVATAR ENDPOINTS
