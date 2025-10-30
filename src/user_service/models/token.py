@@ -10,10 +10,9 @@ from sqlalchemy import (
 )
 
 import threading
-from fastapi import FastAPI, Depends, Response
+from fastapi import FastAPI, Depends, Response, Request
 from datetime import datetime, timezone, timedelta
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
-from fastapi import Depends
 from shared.database import get_db
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
@@ -85,32 +84,26 @@ class TokenRepository:
         except Exception as e:
             return e
 
-    async def use_token(self, jwt: str):
+    async def use_token(self, jwt: str, ip_address: str):
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
-        now = datetime.now(timezone.utc)
-
-        user_stmt = (
-            select(User)
-            .join(Token, Token.user_id == User.id)
-            .where(Token.jwt == jwt, Token.active == 1)
-        )
-        user_result = self.session.execute(user_stmt).scalar_one_or_none()
-        self.session.commit()
-        is_token_valid = rate_limit(token_result.id, user_result.tier)
+        if token_result == None:
+            is_token_valid = rate_limit(ip_address, 0)
+        else:
+            user_stmt = (
+                select(User)
+                .join(Token, Token.user_id == User.id)
+                .where(Token.jwt == jwt, Token.active == 1)
+            )
+            user_result = self.session.execute(user_stmt).scalar_one_or_none()
+            self.session.commit()
+            is_token_valid = rate_limit(token_result.id, user_result.tier)
 
         if is_token_valid == False:
             return Response(status_code=429)
 
-        stmt = (
-            update(Token)
-            .where(Token.jwt == jwt, Token.active == 1, Token.counter > 0)
-            .values(counter=token_result.counter - 1)
-        )
-        result = self.session.execute(stmt)
-        self.session.commit()
-        return result
+        return True
 
     async def rate_limit(self):
         self.session.execute(
@@ -128,7 +121,7 @@ def rate_limit(key, tier) -> bool:
     window = store.get(key, (now, 0))
     # This is because store contains two variables
     start, count = window
-    if now - start >= 100:
+    if now - start >= 10:
         start, count = now, 0
 
     limit = 2 * max(1, tier or 0) if tier else 1

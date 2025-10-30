@@ -1,5 +1,5 @@
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response
+from fastapi import FastAPI, Depends, Response, Request
 import logging
 from admin.main import ui
 from .models.user import (
@@ -17,7 +17,6 @@ import uuid
 from authlib.jose import jwt
 from typing import Dict
 from zoneinfo import ZoneInfo
-from fastapi import Query
 from pydantic import BaseModel
 
 from decouple import config
@@ -208,13 +207,16 @@ async def delete_authenticated_user(
 @app.post("/v2/use_token/")
 async def consume_token(
     token: TokenDeleteInput,
+    request: Request,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
     try:
+        if encoded == "":
+            return await token_repo.use_token(encoded, request.client.host)
         claims = jwt.decode(encoded, key)
         if claims.validate() == None:
-            return await token_repo.use_token(encoded)
+            return await token_repo.use_token(encoded, request.client.host)
 
     except Exception as e:
         return e
