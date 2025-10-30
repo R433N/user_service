@@ -12,8 +12,6 @@ import uuid
 from fastapi import Response, Query
 from .models.user import FriendRequestCreate
 
-from fastapi import HTTPException
-
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 
@@ -221,76 +219,87 @@ async def list_friends_v2(
     user = await user_repo.get_by_user_id(user_id)     # Verify if the usr exists
     if not user:    
         response.status_code = 404    # If not, give error
+        return {"detail": "User not found"} 
 
-    friendships = await repo.list_friends(uuid.UUID(user_id))
+    friendships = await repo.list_friends(uuid.UUID(user_id))  
     friends = []
 
     for f in friendships:
-        # Determine which user is the friend
+        # Determine which user is a friend
         friend_id = f.addressee_id if f.requester_id == uuid.UUID(user_id) else f.requester_id
         friend = await user_repo.get_by_user_id(str(friend_id))
         if friend:
-            friends.append(UserOut.from_db_model(friend))
+            friends.append(UserOut.from_db_model(friend))  # If friend exists, add to list
     return {"friends": friends}
 
-
+# Get a friend's details by their user ID
 @app.get("/v2/users/{user_id}/friends/{friend_id}")
 async def get_friend_by_id_v2(
-    user_id: str,
-    friend_id: str,
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    user_id: str,       # Id of the user
+    friend_id: str,     # Id of the friend we want to get the details
+    response: Response,
+    repo: FriendshipRepository = Depends(get_friendship_repository),   
     user_repo: UserRepository = Depends(get_user_repository)
 ):
     friendship = await repo.get_friend_by_id(uuid.UUID(user_id), uuid.UUID(friend_id))
     if not friendship:
-        raise HTTPException(status_code=404, detail="Friendship not found")
-
+        response.status_code = 404        # If no such friendship exists, return 404
+        return {"detail": "User not found"} 
+    # Get the friend's user details
     friend = await user_repo.get_by_user_id(friend_id)
     return {"friend": UserOut.from_db_model(friend)}
 
-
+# Get a friend's details by their name
 @app.get("/v2/users/{user_id}/friends/by-name/{friend_name}")
 async def get_friend_by_name_v2(
-    user_id: str,
-    friend_name: str,
+    user_id: str,         # Id of the user
+    friend_name: str,     # Name of the friend we want to get details for
+    response: Response,
     repo: FriendshipRepository = Depends(get_friendship_repository),
     user_repo: UserRepository = Depends(get_user_repository)
 ):
     friendship = await repo.get_friend_by_name(uuid.UUID(user_id), friend_name)
     if not friendship:
-        raise HTTPException(status_code=404, detail="Friendship not found")
+        response.status_code = 404
+        return {"detail": "User not found"} 
 
     friend_user = await user_repo.get_by_name(friend_name)
     return {"friend": UserOut.from_db_model(friend_user)}
 
-
+# Delete a friendship by friend's user ID
 @app.delete("/v2/users/{user_id}/friends/{friend_id}")
 async def delete_friend_by_id_v2(
-    user_id: str,
-    friend_id: str,
+    user_id: str,         # Id of the user
+    friend_id: str,       # Id of the friend to delete  
+    response: Response,
     repo: FriendshipRepository = Depends(get_friendship_repository)
 ):
     """Authenticated delete friendship by ID."""
+    # Attempt to delete the friendship
     deleted = await repo.delete_friendship(uuid.UUID(user_id), uuid.UUID(friend_id))
     if not deleted:
-        raise HTTPException(status_code=404, detail="Friendship not found")
+        response.status_code = 404
+        return {"detail": "User not found"} 
     return {"detail": f"Friendship between {user_id} and {friend_id} deleted"}
 
-
+# Delete a friendship by friend's name
 @app.delete("/v2/users/{user_id}/friends/by-name/{friend_name}")
 async def delete_friend_by_name_v2(
-    user_id: str,
-    friend_name: str,
+    user_id: str,             # Id of the user
+    friend_name: str,         # Name of the friend to delete
+    response: Response,
     repo: FriendshipRepository = Depends(get_friendship_repository),
     user_repo: UserRepository = Depends(get_user_repository)
 ):
     """Authenticated delete friendship by friend's name."""
     friend = await user_repo.get_by_name(friend_name)
     if not friend:
-        raise HTTPException(status_code=404, detail="Friend not found")
+        response.status_code = 404
+        return {"detail": "User not found"}
 
     deleted = await repo.delete_friendship(uuid.UUID(user_id), friend.id)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Friendship not found")
+    if not deleted:   
+        response.status_code = 404
+        return {"detail": "Friendship not found"}
 
     return {"detail": f"Friendship with {friend_name} deleted"}
