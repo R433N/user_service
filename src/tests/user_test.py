@@ -7,8 +7,12 @@ import user_service.api as api
 from starlette.responses import Response
 
 
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from user_service.password import Password
+
+from user_service.password import Password
+
 
 
 def test_valid_password():
