@@ -1,5 +1,6 @@
+import sys
+import os
 
-import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
@@ -20,18 +21,27 @@ from src.event_service.event_routes import router as events_router
 from .models.user import get_friendship_repository, FriendshipRepository
 import uuid
 from authlib.jose import jwt
-from typing import Dict
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from decouple import config
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
 
-with open("src/user_service/private_key.pem", "rb") as f:
-    key = f.read()
+# with open("src/user_service/private_key.pem", "rb") as f:
+#     private_key = f.read()
+
+private_key = None
+
+
+def get_private_key():
+    global private_key
+    if private_key is None:
+        with open("src/user_service/private_key.pem", "rb") as f:
+            private_key = f.read()
+    return private_key
+
 
 def require_token(authorization: str = Header(None)):
     """THis used the fastapi import header, basiucally it checks
@@ -40,7 +50,6 @@ def require_token(authorization: str = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise Exception("Unauthorized: missing token")
     return authorization.replace("Bearer ", "").strip()
-
 
 
 class TokenInput(BaseModel):
@@ -52,7 +61,8 @@ class TokenInput(BaseModel):
 class TokenDeleteInput(BaseModel):
     jwt: str
 
-#--------------------------------------
+
+# --------------------------------------
 #           Original endpoints
 
 
@@ -162,10 +172,9 @@ async def get_friends(
 # USER ENDPOINTS
 
 
-#List users /v2/users/
+# List users /v2/users/
 @app.get("/v2/users/")
 async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)):
-
     "First Endpoint: Returns the list of users without the passwords"
     user_models = await user_repo.get_all()
     users_out = []
@@ -173,18 +182,24 @@ async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)
         users_out.append(UserOut.from_db_model(model))
     return {"users": users_out}
 
-#Get user by id /v2/users/{user_id}
+
+# Get user by id /v2/users/{user_id}
 @app.get("/v2/users/{user_id}")
-async def get_user_by_id_v2(user_id: str, user_repo: UserRepository = Depends(get_user_repository)):
-   # grab the user bu the ID
+async def get_user_by_id_v2(
+    user_id: str, user_repo: UserRepository = Depends(get_user_repository)
+):
+    # grab the user bu the ID
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         return {"detail": "User not found"}
     return {"user": UserOut.from_db_model(user)}
 
-#Get user by name /v2/users/{user_name}
+
+# Get user by name /v2/users/{user_name}
 @app.get("/v2/users/by-name/{user_name}")
-async def get_user_by_name_v2(user_name: str, user_repo: UserRepository = Depends(get_user_repository)):
+async def get_user_by_name_v2(
+    user_name: str, user_repo: UserRepository = Depends(get_user_repository)
+):
     """
     Get a user by their name (case insensitive).
     """
@@ -194,7 +209,7 @@ async def get_user_by_name_v2(user_name: str, user_repo: UserRepository = Depend
     return {"user": UserOut.from_db_model(user)}
 
 
-#Create user /v2/users/
+# Create user /v2/users/
 # pretty much identical to user 1 just changed return statement
 @app.post("/v2/users/", status_code=201)
 async def create_user_v2(
@@ -209,11 +224,10 @@ async def create_user_v2(
     except Exception:
         response.status_code = 409
         return {"detail": "User already exists"}
-    
 
 
-#Update user (authenticated) /v2/users/{user_id}
-# needs to receive data in JSON form but we need to 
+# Update user (authenticated) /v2/users/{user_id}
+# needs to receive data in JSON form but we need to
 @app.put("/v2/users/{user_id}")
 async def update_user_v2(
     user_id: str,
@@ -222,7 +236,7 @@ async def update_user_v2(
     user_repo: UserRepository = Depends(get_user_repository),
     token_user_id: str = Depends(require_token),
 ):
-    #allow people loggeg in to update themselves
+    # allow people loggeg in to update themselves
     if token_user_id != user_id:
         response.status_code = 403
         return {"detail": "Not authorized to update this user"}
@@ -242,7 +256,6 @@ async def update_user_v2(
         return {"detail": "User not found"}
 
     return {"user": UserOut.from_db_model(updated_user)}
-
 
 
 # Change password (authenticated)
@@ -276,9 +289,7 @@ async def change_password_v2(
     return {"detail": "Password updated successfully"}
 
 
-
-
-#delete user (authenticated)
+# delete user (authenticated)
 @app.delete("/v2/users/{user_id}")
 async def delete_user_v2(
     user_id: str,
@@ -311,7 +322,7 @@ def token_response(token: str):
 
 
 @app.post("/v2/authentications/", status_code=201)
-async def list_users(
+async def list_users_token(
     body: TokenInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -332,6 +343,7 @@ async def list_users(
 
         max_duration = utc_now + timedelta(hours=1)
         final_expiry = min(expiry_utc, max_duration).replace(microsecond=0)
+        private_key = get_private_key()
 
         if user_id is not None:
             header = {"alg": "RS256"}
@@ -340,14 +352,9 @@ async def list_users(
                 "exp": int(final_expiry.timestamp()),
                 "tier": int(user_tier),
             }
-            token = jwt.encode(header, payload, key)
+            token = jwt.encode(header, payload, private_key)
             await token_repo.create(user_id, token)
-            final_expiry_str = datetime.strftime(final_expiry, "%Y-%m-%d %H:%M:%S")
             result = {
-                # "name": f"User name: {name}",
-                # "password": f"Password: {password}",
-                # "expiry": f"date: {final_expiry_str}",
-                # "claim": f"issue: {claim_result}",
                 "token": {token},
             }
             return {"result": result}
@@ -357,14 +364,15 @@ async def list_users(
 
 @app.delete("/v2/authentications/")
 async def delete_authenticated_user(
-    token: TokenDeleteInput,  # = Query(..., alias="jwt"),
+    token: TokenDeleteInput,
     # body: TokenDeleteInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
+    private_key = get_private_key()
     try:
-        claims = jwt.decode(encoded, key)
-        if claims.validate() == None:
+        claims = jwt.decode(encoded, private_key)
+        if claims.validate() is None:
             await token_repo.deactivate_token(encoded)
             return
     except Exception as e:
@@ -379,11 +387,12 @@ async def consume_token(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
+    private_key = get_private_key()
     try:
         if encoded == "":
             return await token_repo.use_token(encoded, request.client.host)
-        claims = jwt.decode(encoded, key)
-        if claims.validate() == None:
+        claims = jwt.decode(encoded, private_key)
+        if claims.validate() is None:
             return await token_repo.use_token(encoded, request.client.host)
 
     except Exception as e:

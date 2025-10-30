@@ -1,8 +1,7 @@
-import uuid
-import pytest
-from unittest.mock import AsyncMock, patch
-from fastapi.testclient import TestClient
-from user_service.api import app
+# import pytest
+# from unittest.mock import AsyncMock, patch
+# from fastapi.testclient import TestClient
+# from user_service.api import app
 
 
 # @pytest.fixture

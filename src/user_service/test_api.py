@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import create_engine, text
 from .models.user import Base, UserRepository, get_user_repository
 from uuid import uuid4
-from authlib.jose import jwt
 
 from .api import app
 
@@ -113,7 +112,6 @@ def test_verify_user():
     # arrange
     name = "James"
     password = "1234"
-    expiry = "2025-10-17 8:31:31"
     expectedResult = True
     self = UserRepository
     # act
@@ -125,7 +123,6 @@ def test_unverified_user():
     # arrange
     name = "Jamffffffffes"
     password = "1234"
-    expiry = "2025-10-17 8:31:31"
     expectedResult = False
     self = UserRepository
     # act
