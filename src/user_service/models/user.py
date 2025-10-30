@@ -1,4 +1,4 @@
-from sqlalchemy import String, select, insert, delete, Column, UUID, Integer
+from sqlalchemy import String, select, insert, delete, Column, UUID, Integer, update
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
@@ -119,6 +119,62 @@ class UserRepository:
             {f"Error: {e}"}
 
         return user
+
+    # This is for the new functionality in Let us Rest for the user endpoints
+    # Teacher said to add new fucntionaloty as needed.
+
+    async def update_user(self, user_id: str, updates: dict):
+        """Update a user's fields given their ID (stored as string)."""
+
+        # Remove restricted fields
+        updates.pop("password", None)
+        updates.pop("id", None)
+
+        stmt = (
+            update(User)
+            .where(User.id == (user_id))  # get the user id as a string
+            .values(**updates)
+        )
+        result = self.session.execute(stmt)
+
+        if result.rowcount == 0:
+            self.session.rollback()
+            return None
+
+        self.session.commit()
+
+        updated_user = self.session.query(User).filter(User.id == str(user_id)).first()
+        return updated_user
+
+    async def delete_by_id(self, user_id: str) -> bool:
+        """Delete a user by ID (DB-agnostic, works in SQLite and Postgres)."""
+        user = await self.get_by_user_id(user_id)
+        if not user:
+            return False
+
+        self.session.delete(user)
+        self.session.commit()
+        return True
+
+    async def update_password(self, user_id: str, new_password: str):
+        """Update the user's password hash."""
+        try:
+            uid = uuid.UUID(user_id)
+        except (ValueError, TypeError):
+            return False
+
+        hashed = Password.get_password_hash(new_password)
+        stmt = update(User).where(User.id == uid).values(password=hashed)
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result.rowcount > 0
+
+    async def verify_password(self, user, password: str) -> bool:
+        """Verify that a plain password matches the stored hashed password."""
+        try:
+            return Password.verify(password, user.password) or user.password == password
+        except Exception:
+            return user.password == password
 
     async def verify_user_by_name_and_password(self, name: str, password: str) -> bool:
         user_query = select(User).where(
