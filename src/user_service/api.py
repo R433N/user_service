@@ -178,7 +178,7 @@ async def list_users_token(
                 "exp": int(final_expiry.timestamp()),
                 "tier": int(user_tier),
             }
-            token = jwt.encode(header, payload, key)
+            token = jwt.encode(header, payload, private_key)
             await token_repo.create(user_id, token)
             result = {
                 "token": {token},
@@ -196,7 +196,7 @@ async def delete_authenticated_user(
 ):
     encoded = token.jwt
     try:
-        claims = jwt.decode(encoded, key)
+        claims = jwt.decode(encoded, private_key)
         if claims.validate() is None:
             await token_repo.deactivate_token(encoded)
             return
@@ -215,7 +215,7 @@ async def consume_token(
     try:
         if encoded == "":
             return await token_repo.use_token(encoded, request.client.host)
-        claims = jwt.decode(encoded, key)
+        claims = jwt.decode(encoded, private_key)
         if claims.validate() is None:
             return await token_repo.use_token(encoded, request.client.host)
 
