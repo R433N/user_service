@@ -207,14 +207,14 @@ async def delete_authenticated_user(
 # test API
 @app.post("/v2/use_token/")
 async def consume_token(
-    token: TokenInput,
+    token: TokenDeleteInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    encoded = token.jwt
     try:
-        claims = jwt.decode(token, key)
+        claims = jwt.decode(encoded, key)
         if claims.validate() == None:
-            await token_repo.use_token(token)
-            return
+            return await token_repo.use_token(encoded)
 
     except Exception as e:
         return e

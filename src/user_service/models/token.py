@@ -17,6 +17,7 @@ from fastapi import Depends
 from shared.database import get_db
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
+from user_service.models.user import User
 import re
 from nicegui import ui
 import time
@@ -88,8 +89,18 @@ class TokenRepository:
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
+        now = datetime.now(timezone.utc)
 
-        if token_result.counter <= 0:
+        user_stmt = (
+            select(User)
+            .join(Token, Token.user_id == User.id)
+            .where(Token.jwt == jwt, Token.active == 1)
+        )
+        user_result = self.session.execute(user_stmt).scalar_one_or_none()
+        self.session.commit()
+        is_token_valid = rate_limit(token_result.id, user_result.tier)
+
+        if is_token_valid == False:
             return Response(status_code=429)
 
         stmt = (
@@ -102,10 +113,32 @@ class TokenRepository:
         return result
 
     async def rate_limit(self):
-        stmt = self.session.execute(
+        self.session.execute(
             update(Token).where(Token.active == 1).values(counter=2 * Token.tier)
         )
         self.session.commit()
+
+
+store = {}
+
+
+def rate_limit(key, tier) -> bool:
+    now = int(time.time())
+    # now is start and 0 is count
+    window = store.get(key, (now, 0))
+    # This is because store contains two variables
+    start, count = window
+    if now - start >= 100:
+        start, count = now, 0
+
+    limit = 2 * max(1, tier or 0) if tier else 1
+    count += 1
+    # store contains two variables start and count
+    store[key] = (start, count)
+
+    if count > limit:
+        return False
+    return True
 
 
 def get_token_repository(db: Session = Depends(get_db)) -> TokenRepository:
