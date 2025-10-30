@@ -2,3 +2,4 @@
 __pycache__
 launch.json
 debug_local.py
+*.pem
