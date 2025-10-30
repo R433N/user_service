@@ -9,33 +9,16 @@ from sqlalchemy import (
     DateTime,
 )
 
-import threading
-from fastapi import FastAPI, Depends, Response, Request
-from datetime import datetime, timezone, timedelta
-from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
+from fastapi import Depends, Response
+from datetime import datetime, timezone
+from sqlalchemy.orm import declarative_base, Session
 from shared.database import get_db
-from pydantic import BaseModel, EmailStr
-from user_service.password import Password
 from user_service.models.user import User
-import re
-from nicegui import ui
 import time
-from sqlalchemy.exc import IntegrityError
 
 import uuid
 
 Base = declarative_base()
-
-
-# def refresh_token_count():
-#     while True:
-#         print("hello world")
-#         time.sleep(10)
-
-
-# def start_token_refresher():
-#     t = threading.Thread(target=refresh_token_count, daemon=True)
-#     t.start()
 
 
 class Token(Base):

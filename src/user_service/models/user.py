@@ -62,11 +62,9 @@ class UserRepository:
                     email=email,
                     password=hashed_password,
                     tier=tier,
-                    # jwt=None,
                 )
             )
 
-            # result = self.session.execute(insert(User), [{"name": name}, {}])
             self.session.commit()
             return User(
                 id=user_id,
@@ -74,7 +72,6 @@ class UserRepository:
                 email=email,
                 password=hashed_password,
                 tier=tier,
-                # jwt=None,
             )
 
         except (
@@ -92,7 +89,6 @@ class UserRepository:
             raise
 
     async def delete(self, id: uuid) -> None:
-        # user = await self.get_by_name(user_id)
         stmt = delete(User).where(User.id == id)
         result = self.session.execute(stmt)
         self.session.commit()

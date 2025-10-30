@@ -176,9 +176,9 @@ async def list_users(
             await token_repo.create(user_id, token)
             final_expiry_str = datetime.strftime(final_expiry, "%Y-%m-%d %H:%M:%S")
             result = {
-                "name": f"User name: {name}",
-                "password": f"Password: {password}",
-                "expiry": f"date: {final_expiry_str}",
+                # "name": f"User name: {name}",
+                # "password": f"Password: {password}",
+                # "expiry": f"date: {final_expiry_str}",
                 # "claim": f"issue: {claim_result}",
                 "token": {token},
             }
