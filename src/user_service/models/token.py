@@ -9,18 +9,12 @@ from sqlalchemy import (
     DateTime,
 )
 
-import threading
-from fastapi import FastAPI, Depends, Response, Request
-from datetime import datetime, timezone, timedelta
-from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
+from fastapi import Depends, Response
+from datetime import datetime, timezone
+from sqlalchemy.orm import declarative_base, Session
 from shared.database import get_db
-from pydantic import BaseModel, EmailStr
-from user_service.password import Password
 from user_service.models.user import User
-import re
-from nicegui import ui
 import time
-from sqlalchemy.exc import IntegrityError
 
 import uuid
 
@@ -76,7 +70,7 @@ class TokenRepository:
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
-        if token_result == None:
+        if token_result is None:
             is_token_valid = rate_limit(ip_address, 0)
         else:
             user_stmt = (
@@ -88,7 +82,7 @@ class TokenRepository:
             self.session.commit()
             is_token_valid = rate_limit(token_result.id, user_result.tier)
 
-        if is_token_valid == False:
+        if not is_token_valid:
             return Response(status_code=429)
 
         return True
