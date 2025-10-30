@@ -22,13 +22,15 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.add_column(
-        "users", sa.Column("id", sa.UUID(), nullable=False, primary_key=True)
+        "users",
+        sa.Column("id", sa.UUID(), nullable=False, primary_key=True, unique=True),
     ),
-    op.alter_column("users", sa.Column("name", nullable=False, primary_key=False)),
+    op.alter_column(
+        "users", sa.Column("name", nullable=False, primary_key=False, unique=True)
+    ),
     op.add_column("users", sa.Column("email", sa.String(), nullable=False)),
     op.add_column("users", sa.Column("password", sa.String(), nullable=False)),
-    sa.UniqueConstraint("id"),
-    sa.UniqueConstraint("name"),
+    sa.UniqueConstraint("id", "name", name="unique_users"),
     pass
 
 
