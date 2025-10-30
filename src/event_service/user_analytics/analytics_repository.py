@@ -15,24 +15,23 @@ class AnalyticsRepository:
             "2025-10-24": [10, 20, 30, 40],
         }
 
-    # ---------------- Helper ----------------
     def compute_stats(self, sessions, active_users_today):
         #compute the values for the analytics model class constructor
         if not sessions:
             return AnalyticsModel(0, 0, 0, 0, 0, 0, 0)
 
+        currently_active = get_active_users_count()
         sessions.sort()
         p95_index = max(0, int(0.95 * len(sessions)) - 1)
-        currently_active = get_active_users_count()
 
         return AnalyticsModel(
             session_min=min(sessions),
             session_max=max(sessions),
             session_mean=mean(sessions),
             session_median=median(sessions),
-            session_top95=sessions[p95_index],
-            curr_act=currently_active,
-            max_users_tdy=max(active_users_today) if active_users_today else 0,
+            session_p95=sessions[p95_index],
+            active_current=currently_active,
+            active_max=max(active_users_today) if active_users_today else 0,
         )
 
     def get_todays_stats(self):
@@ -41,12 +40,12 @@ class AnalyticsRepository:
         active_users_today = self.daily_active_users.get(today, [])
         return self.compute_stats(sessions, active_users_today)
 
-    async def get_analytics_by_date(self, date_str: str):
+    def get_analytics_by_date(self, date_str: str):
         sessions = self.daily_sessions.get(date_str, [])
         active_users = self.daily_active_users.get(date_str, [])
         return self.compute_stats(sessions, active_users)
 
-    async def get_analytics_since_date(self, date_str: str):
+    def get_analytics_since_date(self, date_str: str):
         start = datetime.date.fromisoformat(date_str)
         today = datetime.date.today()
 

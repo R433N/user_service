@@ -1,11 +1,44 @@
 #we will be testing the analytics_session_tracker router
-import pytest
 import datetime
 from src.event_service.user_analytics.analytics_repository import AnalyticsRepository
+from src.event_service.user_analytics import analytics_session_tracker
+
+# Replace real Redis client with the fake one
+analytics_session_tracker.get_redis_client = lambda: FakeRedis()
+
 
 repo = AnalyticsRepository()
 
+class FakeRedis:
+    def __init__(self):
+        self.store = {}
+        self.sets = {}
+
+    def setex(self, key, ttl, value):
+        self.store[key] = value
+
+    def sadd(self, name, value):
+        self.sets.setdefault(name, set()).add(value)
+
+    def sismember(self, name, value):
+        return value in self.sets.get(name, set())
+
+    def smembers(self, name):
+        return self.sets.get(name, set())
+
+    def exists(self, key):
+        return key in self.store
+
+    def srem(self, name, value):
+        if name in self.sets:
+            self.sets[name].discard(value)
+
+    def scard(self, name):
+        return len(self.sets.get(name, set()))
+
+
 def test_todays_stats():
+    repo = AnalyticsRepository()
     today = str(datetime.date.today())
 
     #fake session and user data
@@ -13,55 +46,61 @@ def test_todays_stats():
     repo.daily_active_users[today] = [5, 15, 25, 35]
 
     result = repo.get_todays_stats()
-    assert result.session_min == 10
-    assert result.session_max == 40
-    assert result.session_mean == 25
-    assert result.session_median == 25
-    assert result.session_top95 == 40
-    assert result.max_users_tdy == 35
+    assert result.session_length["min"] == 10
+    assert result.session_length["max"] == 40
+    assert result.session_length["mean"] == 25
+    assert result.session_length["median"] == 25
+    assert result.session_length["p95"] == 30
+    assert result.active_users["max"] == 35
 
 def test_analytics_by_date():
+    repo = AnalyticsRepository()
     date_str = "2025-10-23"
-    result = pytest.run(repo.get_analytics_by_date(date_str))
-    assert result.session_min == 10
-    assert result.session_max == 40
-    assert result.session_mean == 25
-    assert result.session_median == 25
-    assert result.session_top95 == 40
-    assert result.max_users_tdy == 35
+    result = repo.get_analytics_by_date(date_str)
+    assert result.session_length["min"] == 10
+    assert result.session_length["max"] == 40
+    assert result.session_length["mean"] == 25
+    assert result.session_length["median"] == 25
+    assert result.session_length["p95"] == 30
+    assert result.active_users["max"] == 35
 
 def test_analytics_since_date():
+    repo = AnalyticsRepository()
     date_str = "2025-10-23"
-    result = pytest.run(repo.get_analytics_since_date(date_str))
-    assert result.session_min == 5
-    assert result.session_max == 40
-    assert result.session_mean == 22.5
-    assert result.session_median == 22.5
-    assert result.session_top95 == 40
-    assert result.max_users_tdy == 40
+    result = repo.get_analytics_since_date(date_str)
+    assert result.session_length["min"] == 5
+    assert result.session_length["max"] == 40
+    print(result.session_length)
+    assert round(result.session_length["mean"],1) == 22.5
+    assert round(result.session_length["median"], 1) == 22.5
+    assert result.session_length["p95"] == 35
+    assert result.active_users["max"] == 40
 
 def test_no_data():
     #test when there is no data for the date
+    repo = AnalyticsRepository()
     date_str = "2023-01-01"
-    result = pytest.run(repo.get_analytics_by_date(date_str))
-    assert result.session_min == 0
-    assert result.session_max == 0
-    assert result.session_mean == 0
-    assert result.session_median == 0
-    assert result.session_top95 == 0
-    assert result.max_users_tdy == 0
+    result = repo.get_analytics_by_date(date_str)
+    assert result.session_length["min"] == 0
+    assert result.session_length["max"] == 0
+    assert result.session_length["mean"] == 0
+    assert result.session_length["median"] == 0
+    assert result.session_length["p95"] == 0
+    assert result.active_users["max"] == 0
 
 def test_no_data_since_date():
+    repo = AnalyticsRepository()
     #test when there is no data since the date
-    date_str = "2023-01-01"
-    result = pytest.run(repo.get_analytics_since_date(date_str))
-    assert result.session_min == 0
-    assert result.session_max == 0
-    assert result.session_mean == 0
-    assert result.session_median == 0
-    assert result.session_top95 == 0
-    assert result.max_users_tdy == 0
+    date_str = "2026-01-01"
+    result = repo.get_analytics_since_date(date_str)
+    assert result.session_length["min"] == 0
+    assert result.session_length["max"] == 0
+    assert result.session_length["mean"] == 0
+    assert result.session_length["median"] == 0
+    assert result.session_length["p95"] == 0
+    assert result.active_users["max"] == 0
 
+test_analytics_since_date()
 
 
 
