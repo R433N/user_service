@@ -1,8 +1,14 @@
 import pytest
 from datetime import datetime, timezone
 from uuid import uuid4
+import asyncio
 from sqlalchemy import create_engine, text, select
-from user_service.models.token import TokenRepository, get_token_repository, Token
+from user_service.models.token import (
+    TokenRepository,
+    get_token_repository,
+    Token,
+    store,
+)
 from user_service.models.user import Base
 from sqlalchemy.orm import Session
 from user_service.api import app
@@ -158,3 +164,110 @@ def test_is_deactivate_token_saved(token_repo, session, created_token):
     ).scalar_one_or_none()
     assert stmt is not None
     assert stmt == 0
+
+
+def test_use_ip_limit(token_repo):
+    # arrange
+    store.clear()
+    ip = "1.2.3.4"
+    jwt_value = ""
+
+    # act
+    result = token_repo.use_token(jwt_value, ip)
+
+    # assert
+    assert result is True
+
+
+def test_too_many_ip_calls(token_repo):
+    # arrange
+    store.clear()
+    ip = "1.2.3.4"
+    jwt_value = ""
+
+    # act
+    first = token_repo.use_token(jwt_value, ip)
+    second = token_repo.use_token(jwt_value, ip)
+
+    # assert
+    assert first is True
+    assert second.status_code == 429
+
+
+def test_active_token_allows_request(token_repo, session, created_user):
+    # arrange
+    store.clear()
+    user_id = created_user["id"]
+    jwt_value = f"valid-{uuid4()}"
+    ip = "1.2.3.4"
+
+    session.execute(
+        text(
+            "INSERT INTO token (id, user_id, jwt, active, created_date) "
+            "VALUES (:id, :user_id, :jwt, :active, :created_date)"
+        ),
+        {
+            "id": str(uuid4()),
+            "user_id": user_id,
+            "jwt": jwt_value,
+            "active": 1,
+            "created_date": datetime.now(timezone.utc),
+        },
+    )
+    session.commit()
+
+    # act
+    result = token_repo.use_token(jwt_value, ip)
+
+    # assert
+    assert result is True
+
+
+def test_use_inactive_token(token_repo, session, created_user):
+    # arrange
+    store.clear()
+    user_id = created_user["id"]
+    jwt_value = f"invalid-{uuid4()}"
+
+    session.execute(
+        text(
+            "INSERT INTO token (id, user_id, jwt, active, created_date) "
+            "VALUES (:id, :user_id, :jwt, :active, :created_date)"
+        ),
+        {
+            "id": str(uuid4()),
+            "user_id": user_id,
+            "jwt": jwt_value,
+            "active": 0,
+            "created_date": datetime.now(timezone.utc),
+        },
+    )
+    session.commit()
+
+    # act
+    first = token_repo.use_token(jwt_value, "1.2.3.4")
+    second = token_repo.use_token(jwt_value, "1.2.3.4")
+
+    # assert
+    assert first is True
+    assert hasattr(second, "status_code")
+    assert second.status_code == 429
+
+
+def test_different_ips(token_repo):
+    # arrange
+    store.clear()
+    jwt_value = ""
+
+    # act
+    first_ip_first = token_repo.use_token(jwt_value, "1.2.3.4")
+    first_ip_second = token_repo.use_token(jwt_value, "1.2.3.4")
+
+    second_ip_first = token_repo.use_token(jwt_value, "1.1.1.1")
+    second_ip_second = token_repo.use_token(jwt_value, "1.1.1.1")
+
+    # assert
+    assert first_ip_first is True
+    assert first_ip_second.status_code == 429
+    assert second_ip_first is True
+    assert second_ip_second.status_code == 429

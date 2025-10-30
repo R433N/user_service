@@ -73,7 +73,7 @@ class TokenRepository:
             return e
 
     # Apply rate-limiting based on user tier if the user is validated
-    async def use_token(self, jwt: str, ip_address: str):
+    def use_token(self, jwt: str, ip_address: str):
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
@@ -88,8 +88,10 @@ class TokenRepository:
                 .where(Token.jwt == jwt, Token.active == 1)
             )
             user_result = self.session.execute(user_stmt).scalar_one_or_none()
+            token_id_value = token_result.id
+            user_tier_value = user_result.tier
             self.session.commit()
-            is_token_valid = rate_limit(token_result.id, user_result.tier)
+            is_token_valid = rate_limit(token_id_value, user_tier_value)
 
         if not is_token_valid:
             return Response(status_code=429)

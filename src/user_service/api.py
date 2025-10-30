@@ -388,11 +388,11 @@ async def consume_token(
     try:
         # This is when a user does not have a valid token. In this case, the user's IP address is used
         if encoded == "":
-            return await token_repo.use_token(encoded, request.client.host)
+            return token_repo.use_token(encoded, request.client.host)
         # This is when a user has a proper token and verify their token info
         claims = jwt.decode(encoded, private_key)
         if claims.validate() is None:
-            return await token_repo.use_token(encoded, request.client.host)
+            return token_repo.use_token(encoded, request.client.host)
 
     except Exception as e:
         return e
