@@ -147,7 +147,7 @@ class UserOut(BaseModel):
 # Friendship System
 class Friendship(Base):
     __tablename__ = "friendships"
-
+    # Make sure id has UUID types, so a user does not insert their id
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     requester_id = Column(UUID(as_uuid=True), nullable=False)  # user who sends request
     addressee_id = Column(UUID(as_uuid=True), nullable=False)  # user who receives request
@@ -169,10 +169,10 @@ class FriendshipRepository:
                 ((Friendship.requester_id == addressee_id) & (Friendship.addressee_id == requester_id))
             )
         ).scalar_one_or_none()
-
+        # If a friendship or request already exists, raise an error
         if existing:
             raise ValueError("Friend request already exists")
-
+        # Create new friendship request
         friendship = Friendship(
             requester_id=requester_id,
             addressee_id=addressee_id,
@@ -181,9 +181,10 @@ class FriendshipRepository:
         self.session.add(friendship)
         self.session.commit()
         return friendship
-
+    # Accept a friend request
     async def accept_request(self, requester_id: uuid.UUID, addressee_id: uuid.UUID):
         friendship = self.session.execute(
+            # Find the pending friendship request
             select(Friendship).where(
                 (Friendship.requester_id == requester_id) & (Friendship.addressee_id == addressee_id)
             )
@@ -253,6 +254,44 @@ class FriendshipRepository:
         self.session.delete(friendship)
         self.session.commit()
         return True
+    # Get a specific friend relationship by friend_id
+    async def get_friend_by_id(self, user_id: uuid.UUID, friend_id: uuid.UUID):
+        """Return a specific friend relationship by friend_id."""
+        friendship = self.session.execute(   
+            select(Friendship).where(    # Selecting from Friendship table
+                (    # Conditions to find the friendship
+                    ((Friendship.requester_id == user_id) & (Friendship.addressee_id == friend_id)) |
+                    ((Friendship.addressee_id == user_id) & (Friendship.requester_id == friend_id))
+                )
+                & (Friendship.status == "accepted")   # Only accepted friendships
+            )
+        ).scalar_one_or_none()
+        return friendship    # Return the found friendship or none if not found
+    # Get a specific friend relationship by friend's name
+    async def get_friend_by_name(self, user_id: uuid.UUID, friend_name: str):
+        """Return a specific friend by name (requires join with User)."""
+        # First, find the friend user by name
+        friend_user = self.session.execute(
+            select(User).where(User.name == friend_name)
+        ).scalar_one_or_none()
+        # If no such user exists, return None
+        if not friend_user:
+            return None
+        
+        # Then check if friendship exists
+        return await self.get_friend_by_id(user_id, friend_user.id)
+    # Delete friendship between user and a friend
+    async def delete_friendship(self, user_id: uuid.UUID, friend_id: uuid.UUID):
+        """Delete friendship between user and friend (if exists)."""
+        # Find the friendship
+        friendship = await self.get_friend_by_id(user_id, friend_id)
+        if not friendship:
+            return False
+        # If friendship exists, delete it
+        self.session.delete(friendship)
+        self.session.commit()
+        return True
+
     
 
 
