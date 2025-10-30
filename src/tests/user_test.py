@@ -198,3 +198,43 @@ def test_create_user(client):
     assert response.json() == {
         "user": {"id": id, "name": name, "email": email, "tier": tier}
     }
+
+
+def test_get_different_hash_with_same_input():
+    # arrange
+    plain = "1234"
+
+    # act
+    hash1 = Password.get_password_hash(plain)
+    hash2 = Password.get_password_hash(plain)
+
+    # assert
+    assert hash1 != hash2
+    assert Password.verify_password(plain, hash1) is True
+    assert Password.verify_password(plain, hash2) is True
+
+
+def test_empty_password_return_True():
+    # arrange
+    plain = ""
+    hashed = Password.get_password_hash(plain)
+
+    # act
+    result = Password.verify_password(plain, hashed)
+
+    # assert
+    assert result is True
+
+
+def test_password_with_spaces():
+    # arrange
+    plain = "  ab cd 123  "
+    hashed = Password.get_password_hash(plain)
+
+    # act
+    ok = Password.verify_password(plain, hashed)
+    not_ok = Password.verify_password("ab cd 123", hashed)
+
+    # assert
+    assert ok is True
+    assert not_ok is False

@@ -93,6 +93,19 @@ def created_token(session, created_user):
     return token_data
 
 
+def test_no_jwt_allows_request_initially(client):
+    # arrange
+    store.clear()
+
+    # act
+    response = client.post(
+        "/v2/use_token/",
+        json={"jwt": ""},
+    )
+
+    assert response.status_code == 200
+
+
 def test_deactivate_valid_token(token_repo, session, created_token):
     # arrange
     jwt_value = created_token["jwt"]
@@ -271,3 +284,16 @@ def test_different_ips(token_repo):
     assert first_ip_second.status_code == 429
     assert second_ip_first is True
     assert second_ip_second.status_code == 429
+
+
+def test_use_token_no_jwt_rate_limited_after_many_calls(client):
+    # arrange
+    store.clear()
+
+    # act
+    r1 = client.post("/v2/use_token/", json={"jwt": ""})
+    r2 = client.post("/v2/use_token/", json={"jwt": ""})
+
+    # assert
+    assert r1.status_code != 429
+    assert r2.status_code == 429
