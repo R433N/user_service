@@ -1,9 +1,9 @@
 #we will be testing the analytics_session_tracker router
 import datetime
-from src.event_service.user_analytics.analytics_repository import AnalyticsRepository
-from src.event_service.user_analytics import analytics_session_tracker
+from event_service.user_analytics.analytics_repository import AnalyticsRepository
+from event_service.user_analytics import analytics_session_tracker
 
-# Replace real Redis client with the fake one
+
 analytics_session_tracker.get_redis_client = lambda: FakeRedis()
 
 
@@ -100,16 +100,16 @@ def test_no_data_since_date():
     assert result.session_length["p95"] == 0
     assert result.active_users["max"] == 0
 
-test_analytics_since_date()
+def test_daily_max_updated(fake_redis):
+    #test that the daily max active users is updated correctly
+    repo = AnalyticsRepository()
+    today = datetime.date.today().isoformat()
+    fake_redis.sadd(f"active_users:{today}", "user1")
+    fake_redis.sadd(f"active_users:{today}", "user2")
+    fake_redis.sadd(f"active_users:{today}", "user3")
 
+    active_count = len(fake_redis.smembers(f"active_users:{today}"))
+    repo.daily_active_users[today] = [active_count]
 
-
-
-
-
-
-
-
-
-
-    
+    result = repo.get_todays_stats()
+    assert result.active_users["max"] == 3
