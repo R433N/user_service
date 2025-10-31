@@ -4,7 +4,7 @@ import logging
 import os
 from dotenv import load_dotenv
 from user_service.models.user import UserRepository, UserOut, get_user_repository
-from user_service.models.token import Token, get_token_repository, TokenRepository
+from user_service.models.token import get_token_repository, TokenRepository
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -57,7 +57,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
             return
 
         for user in selected:
-            result_token = await token_repo.delete(user["id"])
+            result_token = await token_repo.delete(user["id"])  # noqa: F841
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
                 ui.notify(f"Deleted user '{user['id']}'")

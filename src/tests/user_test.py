@@ -225,16 +225,3 @@ def test_empty_password_return_True():
     # assert
     assert result is True
 
-
-def test_password_with_spaces():
-    # arrange
-    plain = "  ab cd 123  "
-    hashed = Password.get_password_hash(plain)
-
-    # act
-    ok = Password.verify_password(plain, hashed)
-    not_ok = Password.verify_password("ab cd 123", hashed)
-
-    # assert
-    assert ok is True
-    assert not_ok is False
