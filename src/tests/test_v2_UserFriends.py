@@ -103,7 +103,7 @@ def test_get_friend_by_name():
 def test_get_friend_by_id():
     user_id = MockUserRepo().users["Romina"]["id"]
     friend_id = MockUserRepo().users["Alice"]["id"]
-    response = client.get(f"/v2/users/{user_id}/friends/{friend_id}")
+    response = client.get(f"/v2/users/{user_id}/friends/{friend_id}",)
     assert response.status_code == 404
 
 
@@ -111,7 +111,8 @@ def test_get_friend_by_id():
 # Test deleting a friend by "name" when not found
 def test_delete_friend_by_name():
     user_id = MockUserRepo().users["Romina"]["id"]
-    response = client.delete(f"/v2/users/{user_id}/friends/by-name/Alice")
+    headers = {"Authorization": f"Bearer {user_id}"}
+    response = client.delete(f"/v2/users/{user_id}/friends/by-name/Alice", headers=headers)
     assert response.status_code == 404
 
 
@@ -119,6 +120,7 @@ def test_delete_friend_by_name():
 def test_delete_friend_by_id():
     user_id = MockUserRepo().users["Romina"]["id"]
     friend_id = MockUserRepo().users["Alice"]["id"]
-    response = client.delete(f"/v2/users/{user_id}/friends/{friend_id}")
+    headers = {"Authorization": f"Bearer {user_id}"}
+    response = client.delete(f"/v2/users/{user_id}/friends/{friend_id}", headers=headers)
     assert response.status_code == 404
 
