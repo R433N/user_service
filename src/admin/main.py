@@ -4,12 +4,13 @@ import logging
 import os
 from dotenv import load_dotenv
 from user_service.models.user import UserRepository, UserOut, get_user_repository
+from user_service.models.token import Token, get_token_repository, TokenRepository
 
 logger = logging.getLogger("uvicorn.error")
 
 
 @ui.refreshable
-async def user_list(user_repo: UserRepository) -> None:
+async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> None:
     user_models = await user_repo.get_all()
     users = []
     for model in user_models:
@@ -56,6 +57,7 @@ async def user_list(user_repo: UserRepository) -> None:
             return
 
         for user in selected:
+            result_token = await token_repo.delete(user["id"])
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
                 ui.notify(f"Deleted user '{user['id']}'")
@@ -76,13 +78,7 @@ async def user_list(user_repo: UserRepository) -> None:
 
     # Add id and email columns
     columns = [
-        {
-            "name": "id",
-            "label": "Id",
-            "field": "id",
-            "required": True,
-            "align": "left",
-        },
+        {"name": "id", "label": "Id", "field": "id", "required": True, "align": "left"},
         {
             "name": "name",
             "label": "Name",
@@ -97,6 +93,13 @@ async def user_list(user_repo: UserRepository) -> None:
             "required": True,
             "align": "left",
         },
+        {
+            "name": "tier",
+            "label": "Tier",
+            "field": "tier",
+            "required": True,
+            "align": "left",
+        },
     ]
     table = ui.table(
         columns=columns, rows=users, row_key="id", on_select=toggle_delete_button
@@ -105,7 +108,10 @@ async def user_list(user_repo: UserRepository) -> None:
 
 
 @ui.page("/")
-async def index(user_repo: UserRepository = Depends(get_user_repository)):
+async def index(
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
     async def create() -> None:
         await user_repo.create(
             name=name.value,
@@ -124,4 +130,4 @@ async def index(user_repo: UserRepository = Depends(get_user_repository)):
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
             ui.button(on_click=create, icon="add")
-        await user_list(user_repo)
+        await user_list(user_repo, token_repo)

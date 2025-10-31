@@ -44,10 +44,11 @@ def created_user(session):
         "id": str(uuid4()),
         "name": "foo",
         "email": "foo@gmail.com",
+        "tier": 1,
     }
     session.execute(
         text(
-            "INSERT INTO users (id, name, email, password) VALUES (:id, :name, :email, '1234')"
+            "INSERT INTO users (id, name, email, password, tier) VALUES (:id, :name, :email, '1234', :tier)"
         ),
         user_data,
     )
@@ -66,6 +67,7 @@ def test_read_user(client, created_user):
         "id": created_user["id"],
         "name": created_user["name"],
         "email": created_user["email"],
+        "tier": created_user["tier"],
     }
     assert response.json() == {"user": expected_user}
 
@@ -75,14 +77,20 @@ def test_create_user(client):
     name = "foobar"
     email = "foobar@gmail.com"
     password = "1234"
+    tier = 1
     # act
+    # request
     response = client.post(
-        "/users/", json={"name": name, "email": email, "password": password}
+        "/users/",
+        json={"name": name, "email": email, "password": password},
     )
     id = response.json()["user"]["id"]
     # assert
     assert response.status_code == 201
-    assert response.json() == {"user": {"id": id, "name": name, "email": email}}
+    # response
+    assert response.json() == {
+        "user": {"id": id, "name": name, "email": email, "tier": tier}
+    }
 
 
 def test_create_existing_user(client):
@@ -98,3 +106,25 @@ def test_create_existing_user(client):
     # assert
     assert second_response.status_code == 409
     assert second_response.json() == {"detail": "Item already exists"}
+
+
+def test_verify_user():
+    # arrange
+    name = "James"
+    password = "1234"
+    expectedResult = True
+    self = UserRepository
+    # act
+    actualResult = UserRepository.verify_user_by_name_and_password(self, name, password)
+    return expectedResult == actualResult
+
+
+def test_unverified_user():
+    # arrange
+    name = "Jamffffffffes"
+    password = "1234"
+    expectedResult = False
+    self = UserRepository
+    # act
+    actualResult = UserRepository.verify_user_by_name_and_password(self, name, password)
+    return expectedResult == actualResult

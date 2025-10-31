@@ -4,10 +4,12 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from user_service.api import app
 
+
 @pytest.fixture
 def client():
 
     return TestClient(app)
+
 
 @pytest.fixture(autouse=True)
 def patch_repo():
@@ -22,22 +24,20 @@ def patch_repo():
         MockRepo.return_value = mock_repo
         yield
 
+
 # Test case for friend request sending
 def test_send_friend_request(client):
-    response = client.post("/friend-request/", params={
-        "requester_id": str(uuid.uuid4()),
-        "addressee_id": str(uuid.uuid4())
-    })
+    response = client.post(
+        "/friend-request/",
+        params={"requester_id": str(uuid.uuid4()), "addressee_id": str(uuid.uuid4())},
+    )
     assert response.status_code in (200, 201)
+
 
 # Test case for friend request acceptance
 def test_accept_friend_request(client):
-    response = client.post("/friend-request/accept/", params={
-        "requester_id": str(uuid.uuid4()),
-        "addressee_id": str(uuid.uuid4())
-    })
+    response = client.post(
+        "/friend-request/accept/",
+        params={"requester_id": str(uuid.uuid4()), "addressee_id": str(uuid.uuid4())},
+    )
     assert response.status_code in (200, 201)
-
-
-
-

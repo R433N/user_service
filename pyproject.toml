@@ -27,6 +27,10 @@ dependencies = [
     "pydantic[email]>=2.12.0",
     "uvicorn>=0.27.0",
     "redis>=5.0.0" 
+    "Authlib>=1.6.5",
+    "python-decouple>=3.8",
+    "PyJWT>=2.8.0",
+    "tzdata>=2025.2"
 ]
 
 [build-system]
