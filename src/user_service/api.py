@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, Response
 import logging
 
-from admin.main import ui
+from ..admin.main import ui
 from .models.user import UserOut, UserRepository, UserSchema, get_user_repository
 
 from src.event_service.event_routes import router as events_router
