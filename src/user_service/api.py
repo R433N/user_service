@@ -81,7 +81,6 @@ async def create_user(
     user: UserSchema,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
-    # token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
         new_user = await user_repo.create(user.name, user.email, user.password)
@@ -133,7 +132,7 @@ ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
 
 # include event service routes (v2 events)
 app.include_router(events_router)
-#include analytics routes
+# include analytics routes
 app.include_router(analytics_router)
 
 
@@ -254,7 +253,7 @@ async def update_user_v2(
     updates: dict,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
-    token_user_id: str = Depends(require_token),    ######################################
+    token_user_id: str = Depends(require_token),  ######################################
 ):
     # allow people loggeg in to update themselves
     if token_user_id != user_id:
@@ -453,19 +452,21 @@ async def get_friend_requests(
 # Endpoint to create a new friend request (authenticated)
 @app.post("/v2/users/{user_id}/friend-requests/")
 async def create_friend_request(
-    user_id: str,       # Id of the user sending the request
-    request: FriendRequestCreate,       # Body containing the addressee id
+    user_id: str,  # Id of the user sending the request
+    request: FriendRequestCreate,  # Body containing the addressee id
     response: Response,
-    repo: FriendshipRepository = Depends(get_friendship_repository),  
-    token_user_id: str = Depends(require_token),     
-):   
+    repo: FriendshipRepository = Depends(get_friendship_repository),
+    token_user_id: str = Depends(require_token),
+):
     # allow people logged in to update themselves
     if token_user_id != user_id:
         response.status_code = 403
         return {"detail": "Not authorized to update this user"}
-    friendship = await repo.send_request(      # Call send_request method
-        requester_id=uuid.UUID(user_id),       # Requester is the user_id which is sending the request
-        addressee_id=uuid.UUID(request.to)     # Addressee is the "to" in the request body
+    friendship = await repo.send_request(  # Call send_request method
+        requester_id=uuid.UUID(
+            user_id
+        ),  # Requester is the user_id which is sending the request
+        addressee_id=uuid.UUID(request.to),  # Addressee is the "to" in the request body
     )
     # Return success response
     return {
@@ -486,9 +487,9 @@ async def update_friend_request(
     body: dict,
     response: Response,
     token_user_id: str = Depends(require_token),
-    repo: FriendshipRepository = Depends(get_friendship_repository),  
+    repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
-     # allow people logged in to update themselves
+    # allow people logged in to update themselves
     if token_user_id != user_id:
         response.status_code = 403
         return {"detail": "Not authorized to update this user"}
@@ -609,6 +610,7 @@ async def get_friend_by_name_v2(
     friend_user = await user_repo.get_by_name(friend_name)
     return {"friend": UserOut.from_db_model(friend_user)}
 
+
 # Delete a friendship by friend's user ID (authenticated)
 @app.delete("/v2/users/{user_id}/friends/{friend_id}")
 async def delete_friend_by_id_v2(
@@ -616,7 +618,7 @@ async def delete_friend_by_id_v2(
     friend_id: str,  # Id of the friend to delete
     response: Response,
     token_user_id: str = Depends(require_token),
-    repo: FriendshipRepository = Depends(get_friendship_repository)
+    repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
     if token_user_id != user_id:
@@ -629,6 +631,7 @@ async def delete_friend_by_id_v2(
         response.status_code = 404
         return {"detail": "User not found"}
     return {"detail": f"Friendship between {user_id} and {friend_id} deleted"}
+
 
 # Delete a friendship by friend's name (authenticated)
 @app.delete("/v2/users/{user_id}/friends/by-name/{friend_name}")
