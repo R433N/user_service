@@ -3,17 +3,18 @@ import redis
 
 # Configuration
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-# Redis client (use from_url so REDIS_URL works with Docker)
+
+# Redis client factory (do not create a client at import time).
 def get_redis_client():
     try:
         client = redis.from_url(REDIS_URL, decode_responses=True)
         return client
-    except redis.ConnectionError as e:
-        print(f"There is a connection error: {e}")
+    except Exception as e:
+        # Do not raise during import or tests; return None if Redis is unreachable
+        print(f"Redis connection unavailable: {e}")
         return None
 
 
-r = get_redis_client()
 # time (seconds) after which a user is considered inactive
 AUTH_TTL_SECONDS = int(os.getenv("AUTH_TTL_SECONDS", 600))
 

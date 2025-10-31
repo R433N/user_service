@@ -10,6 +10,16 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:latest
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout code
@@ -36,5 +46,15 @@ jobs:
           DATABASE_HOST: localhost
           DATABASE_USER: test
           DATABASE_PASSWORD: test
+          REDIS_URL: redis://localhost:6379/0
         run: |
+          # wait up to 30s for redis to accept connections on port 6379
+          timeout=30
+          for i in $(seq 1 $timeout); do
+            if nc -z localhost 6379 >/dev/null 2>&1; then
+              echo "redis is up"
+              break
+            fi
+            sleep 1
+          done
           pytest -q
