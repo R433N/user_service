@@ -58,13 +58,12 @@ app.dependency_overrides[get_friendship_repository] = lambda: MockFriendshipRepo
 # Test the create_friend_request endpoint (POST)
 # Test the case where a friend request is successfully created
 def test_create_friend_request():
-    user_id = str(uuid.uuid4())  # Generate a random user ID
-    data = {"to": str(uuid.uuid4())}  # Generate a random ID to send request to
-    response = client.post(
-        f"/v2/users/{user_id}/friend-requests/", json=data
-    )  # Make POST request
-    assert response.status_code == 200  # Check for success
-    assert "friendship_id" in response.json()  # Check response
+    user_id = str(uuid.uuid4())    # Generate a random user ID
+    data = {"to": str(uuid.uuid4())}    # Generate a random ID to send request to
+    headers = {"Authorization": f"Bearer {user_id}"}
+    response = client.post(f"/v2/users/{user_id}/friend-requests/", json=data, headers=headers)  # Make POST request
+    assert response.status_code == 200   # Check for success
+    assert "friendship_id" in response.json()   # Check response
 
 
 # Test the get_friend_requests endpoint (GET)
@@ -92,13 +91,12 @@ def test_get_friend_requests_2():
 # Test the update_friend_request endpoint (PUT)
 # Test the case where a friend request is accepted
 def test_update_friend_request_accept():
-    user_id = str(uuid.uuid4())  # Generate a random user ID
-    other_id = str(
-        uuid.uuid4()
-    )  # Generate a random ID of the user who sent the request
-    data = {"action": "accept"}  # Action to accept the request
+    user_id = str(uuid.uuid4())      # Generate a random user ID
+    other_id = str(uuid.uuid4())     # Generate a random ID of the user who sent the request
+    headers = {"Authorization": f"Bearer {user_id}"} ####################
+    data = {"action": "accept"}      # Action to accept the request
     # Make PUT request to accept the friend request
-    response = client.put(f"/v2/users/{user_id}/friend-requests/{other_id}", json=data)
+    response = client.put(f"/v2/users/{user_id}/friend-requests/{other_id}", json=data, headers=headers)
     assert response.status_code == 200
     # Check for success message
     assert response.json()["detail"] == "Friend request accepted"
@@ -106,13 +104,12 @@ def test_update_friend_request_accept():
 
 # Test the case where a friend request is rejected
 def test_update_friend_request_reject():
-    user_id = str(uuid.uuid4())  # Generate a random user ID
-    other_id = str(
-        uuid.uuid4()
-    )  # Generate a random ID of the user who sent the request
-    data = {"action": "reject"}  # Action to reject the request
-    # Make PUT request to reject the friend request
-    response = client.put(f"/v2/users/{user_id}/friend-requests/{other_id}", json=data)
+    user_id = str(uuid.uuid4())      # Generate a random user ID
+    other_id = str(uuid.uuid4())     # Generate a random ID of the user who sent the request
+    headers = {"Authorization": f"Bearer {user_id}"}
+    data = {"action": "reject"}      # Action to reject the request
+    # Make PUT request to reject the friend request 
+    response = client.put(f"/v2/users/{user_id}/friend-requests/{other_id}", json=data, headers=headers)
     assert response.status_code == 200
     # Check for rejection message
     assert response.json()["detail"] == "Friend request rejected"
@@ -121,19 +118,18 @@ def test_update_friend_request_reject():
 # Test the delete_friend_request endpoint (DELETE)
 # Test deleting a friend request that exists twice
 def test_delete_friend_request_1():
-
-    user_id = str(uuid.uuid4())  # Generate a random user ID
-    other_id = str(
-        uuid.uuid4()
-    )  # Generate a random ID of the user who sent the request
+    
+    user_id = str(uuid.uuid4())    # Generate a random user ID
+    other_id = str(uuid.uuid4())   # Generate a random ID of the user who sent the request
+    headers = {"Authorization": f"Bearer {user_id}"}
 
     # First delete attempt for a user
-    first_response = client.delete(f"/v2/users/{user_id}/friend-requests/{other_id}")
+    first_response = client.delete(f"/v2/users/{user_id}/friend-requests/{other_id}", headers=headers)
     # The first response can be either 200 (if it existed) or 404 (if it didn't)
     assert first_response.status_code in (200, 404)
 
     # Second delete attempt should fail if the first one succeeded
-    second_response = client.delete(f"/v2/users/{user_id}/friend-requests/{other_id}")
+    second_response = client.delete(f"/v2/users/{user_id}/friend-requests/{other_id}", headers=headers)
     # The second response should be 404 since the request no longer exist
     assert second_response.status_code == 404
     # Check for "not found" message
@@ -142,11 +138,12 @@ def test_delete_friend_request_1():
 
 # Test deleting a friend request that does not exist
 def test_delete_friend_request_two():
-    requester_id = str(uuid.uuid4())  # Generate a random requester ID
-    addressee_id = str(uuid.uuid4())  # Generate a random addressee ID
+    requester_id = str(uuid.uuid4())   # Generate a random requester ID
+    addressee_id = str(uuid.uuid4())   # Generate a random addressee ID
+    headers = {"Authorization": f"Bearer {requester_id}"}
 
     # Attempt to delete a friend request that doesn't exist
-    response = client.delete(f"/v2/users/{requester_id}/friend-requests/{addressee_id}")
+    response = client.delete(f"/v2/users/{requester_id}/friend-requests/{addressee_id}", headers=headers)
 
     # It should return 404 because the request doesn't exist
     assert response.status_code == 404
