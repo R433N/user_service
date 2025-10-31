@@ -96,10 +96,17 @@ async def delete_user(
     user: UserSchema,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    deleted = await user_repo.delete(user.name)
-    if deleted:
-        return {"detail": f"User '{user.name}' deleted successfully"}
+    user_id = await user_repo.get_user_id(user.name)
+    deleted_token = await token_repo.delete(user_id)
+    if deleted_token:
+        deleted = await user_repo.delete(user_id)
+        if deleted:
+            return {"detail": f"User '{user.name}' deleted successfully"}
+        else:
+            response.status_code = 404
+            return {"detail": f"User '{user.name}' not found"}
     else:
         response.status_code = 404
         return {"detail": f"User '{user.name}' not found"}

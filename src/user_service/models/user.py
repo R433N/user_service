@@ -6,7 +6,6 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
-
 from sqlalchemy import DateTime
 from datetime import datetime
 
@@ -96,6 +95,12 @@ class UserRepository:
         result = self.session.execute(stmt)
         self.session.commit()
         return result
+
+    async def get_user_id(self, name: str) -> UUID:
+        stmt = select(User).where(User.name == name)
+        result = self.session.execute(stmt).scalar_one_or_none()
+        self.session.commit()
+        return result.id
 
     async def get_all(self, limit: int | None = None) -> list[User]:
         """Get all users"""

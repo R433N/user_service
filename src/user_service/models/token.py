@@ -3,6 +3,7 @@ from sqlalchemy import (
     insert,
     update,
     select,
+    delete,
     Column,
     UUID,
     Integer,
@@ -60,6 +61,12 @@ class TokenRepository:
             return Token(jwt=token)
         except Exception as e:
             return e
+
+    async def delete(self, id: uuid) -> None:
+        stmt = delete(Token).where(Token.user_id == id)
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
 
     # Deactivate a specific token and set active to 0
     def deactivate_token(self, token: str):
