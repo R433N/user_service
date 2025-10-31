@@ -72,6 +72,7 @@ async def create_user(
     user: UserSchema,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    # token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
         new_user = await user_repo.create(user.name, user.email, user.password)
