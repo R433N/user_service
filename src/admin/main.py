@@ -57,7 +57,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
             return
 
         for user in selected:
-            result_token = await token_repo.delete(user["id"])  # noqa: F841
+            await token_repo.delete(user["id"])
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
                 ui.notify(f"Deleted user '{user['id']}'")

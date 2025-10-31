@@ -4,7 +4,6 @@ import uuid
 from types import SimpleNamespace
 from user_service.api import app, get_friendship_repository
 from datetime import datetime, timezone
-from user_service.api import require_token
 
 sent_timestamp = datetime.now(timezone.utc)
 
