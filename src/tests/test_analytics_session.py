@@ -24,7 +24,7 @@ def test_user_still_active_true(mock_redis):
 def test_user_still_active_false(mock_redis):
     user_id = "user3"
     mock_redis.sismember.return_value = False
-    assert tracker.user_still_active(user_id) is None
+    assert tracker.user_still_active(user_id) is False
 
 def test_remove_inactive(mock_redis):
     mock_redis.smembers.return_value = ["user1", "user2"]
