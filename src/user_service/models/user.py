@@ -37,7 +37,6 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
-    # jwt = Column(String, nullable=True, default=None)
 
 
 class UserRepository:
