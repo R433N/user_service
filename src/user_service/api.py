@@ -253,7 +253,7 @@ async def update_user_v2(
     updates: dict,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
-    token_user_id: str = Depends(require_token),
+    token_user_id: str = Depends(require_token),    ######################################
 ):
     # allow people loggeg in to update themselves
     if token_user_id != user_id:
@@ -449,18 +449,22 @@ async def get_friend_requests(
         return {"detail": str(e)}
 
 
-# Endpoint to create a new friend request
+# Endpoint to create a new friend request (authenticated)
 @app.post("/v2/users/{user_id}/friend-requests/")
 async def create_friend_request(
-    user_id: str,  # Id of the user sending the request
-    request: FriendRequestCreate,  # Body containing the addressee id
-    repo: FriendshipRepository = Depends(get_friendship_repository),
-):
-    friendship = await repo.send_request(  # Call send_request method
-        requester_id=uuid.UUID(
-            user_id
-        ),  # Requester is the user_id which is sending the request
-        addressee_id=uuid.UUID(request.to),  # Addressee is the "to" in the request body
+    user_id: str,       # Id of the user sending the request
+    request: FriendRequestCreate,       # Body containing the addressee id
+    response: Response,
+    repo: FriendshipRepository = Depends(get_friendship_repository),  
+    token_user_id: str = Depends(require_token),     
+):   
+    # allow people logged in to update themselves
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to update this user"}
+    friendship = await repo.send_request(      # Call send_request method
+        requester_id=uuid.UUID(user_id),       # Requester is the user_id which is sending the request
+        addressee_id=uuid.UUID(request.to)     # Addressee is the "to" in the request body
     )
     # Return success response
     return {
@@ -473,15 +477,20 @@ async def create_friend_request(
     }
 
 
-# Endpoint to accept or reject a pending friend request
+# Endpoint to accept or reject a pending friend request (authenticated)
 @app.put("/v2/users/{user_id}/friend-requests/{other_id}")
 async def update_friend_request(
     user_id: str,  # Id of the user receiving the request
     other_id: str,  # Id of the user who sent the request
     body: dict,
     response: Response,
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    token_user_id: str = Depends(require_token),
+    repo: FriendshipRepository = Depends(get_friendship_repository),  
 ):
+     # allow people logged in to update themselves
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to update this user"}
     """Receiver accepts or rejects a pending request"""
     try:
         action = body.get("action")
@@ -502,14 +511,19 @@ async def update_friend_request(
         return {"detail": str(e)}
 
 
-# Endpoint to cancel a pending friend request
+# Endpoint to cancel a pending friend request (authenticated)
 @app.delete("/v2/users/{user_id}/friend-requests/{other_id}")
 async def delete_friend_request(
     user_id: str,  # Id of the requester (who wants to cancel their request)
     other_id: str,  # Id of the adddressee
     response: Response,
+    token_user_id: str = Depends(require_token),
     repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
+    # allow people logged in to update themselves
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to update this user"}
     """Requester cancels a pending request"""
     try:
         # Try to delete the pending request
@@ -594,15 +608,19 @@ async def get_friend_by_name_v2(
     friend_user = await user_repo.get_by_name(friend_name)
     return {"friend": UserOut.from_db_model(friend_user)}
 
-
-# Delete a friendship by friend's user ID
+# Delete a friendship by friend's user ID (authenticated)
 @app.delete("/v2/users/{user_id}/friends/{friend_id}")
 async def delete_friend_by_id_v2(
     user_id: str,  # Id of the user
     friend_id: str,  # Id of the friend to delete
     response: Response,
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    token_user_id: str = Depends(require_token),
+    repo: FriendshipRepository = Depends(get_friendship_repository)
 ):
+    # allow people logged in to update themselves
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to update this user"}
     """Authenticated delete friendship by ID."""
     # Attempt to delete the friendship
     deleted = await repo.delete_friendship(uuid.UUID(user_id), uuid.UUID(friend_id))
@@ -611,16 +629,20 @@ async def delete_friend_by_id_v2(
         return {"detail": "User not found"}
     return {"detail": f"Friendship between {user_id} and {friend_id} deleted"}
 
-
-# Delete a friendship by friend's name
+# Delete a friendship by friend's name (authenticated)
 @app.delete("/v2/users/{user_id}/friends/by-name/{friend_name}")
 async def delete_friend_by_name_v2(
     user_id: str,  # Id of the user
     friend_name: str,  # Name of the friend to delete
     response: Response,
+    token_user_id: str = Depends(require_token),
     repo: FriendshipRepository = Depends(get_friendship_repository),
     user_repo: UserRepository = Depends(get_user_repository),
 ):
+    # allow people logged in to update themselves
+    if token_user_id != user_id:
+        response.status_code = 403
+        return {"detail": "Not authorized to update this user"}
     """Authenticated delete friendship by friend's name."""
     friend = await user_repo.get_by_name(friend_name)
     if not friend:
