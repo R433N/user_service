@@ -1,7 +1,6 @@
 import pytest
 from datetime import datetime, timezone
 from uuid import uuid4
-import asyncio
 from sqlalchemy import create_engine, text, select
 from user_service.models.token import (
     TokenRepository,
