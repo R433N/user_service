@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request, Header
+from fastapi import FastAPI, Depends, Response, Request, Header, Query
 
 import logging
 from admin.main import ui
@@ -24,7 +24,6 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from fastapi import Response, Query
 from .models.user import FriendRequestCreate
 
 logger = logging.getLogger("uvicorn.error")
@@ -97,10 +96,17 @@ async def delete_user(
     user: UserSchema,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    deleted = await user_repo.delete(user.name)
-    if deleted:
-        return {"detail": f"User '{user.name}' deleted successfully"}
+    user_id = await user_repo.get_user_id(user.name)
+    deleted_token = await token_repo.delete(user_id)
+    if deleted_token:
+        deleted = await user_repo.delete(user_id)
+        if deleted:
+            return {"detail": f"User '{user.name}' deleted successfully"}
+        else:
+            response.status_code = 404
+            return {"detail": f"User '{user.name}' not found"}
     else:
         response.status_code = 404
         return {"detail": f"User '{user.name}' not found"}
@@ -165,6 +171,8 @@ async def get_friends(
         for f in friends
     ]
     return {"friends": result}
+
+
 # ------------------------------------------------------------
 #          Version 2 endpoints for API
 #               Let us Rest Issue
@@ -310,13 +318,13 @@ async def delete_user_v2(
     return {"detail": f"User {user_id} deleted successfully"}
 
 
-
-
 def token_response(token: str):
     return {"access_token": token}
 
 
 @app.post("/v2/authentications/", status_code=201)
+# This API is used when a user logs in using their new jwt token.
+# This also handles authentication, creating token, and databse updating
 async def list_users_token(
     body: TokenInput,
     user_repo: UserRepository = Depends(get_user_repository),
@@ -326,20 +334,22 @@ async def list_users_token(
         name = body.name
         password = body.password
         expiry = body.expiry
+        # Validate user_id
         user_id = await user_repo.verify_user_by_name_and_password(name, password)
         user = await user_repo.get_by_user_id(user_id)
         user_tier = getattr(user, "tier", 1)
+        # Compare final expiry date. This is in UTC
         utc_now = datetime.now(timezone.utc)
         local_time_zone = ZoneInfo("America/Vancouver")
         expiry_object = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S").replace(
             tzinfo=local_time_zone
         )
         expiry_utc = expiry_object.astimezone(timezone.utc)
-
+        # Maximum duration should be time + 1 no matter the expiry date
         max_duration = utc_now + timedelta(hours=1)
         final_expiry = min(expiry_utc, max_duration).replace(microsecond=0)
         private_key = get_private_key()
-
+        # header, payload based on the professor's website
         if user_id is not None:
             header = {"alg": "RS256"}
             payload = {
@@ -348,6 +358,7 @@ async def list_users_token(
                 "tier": int(user_tier),
             }
             token = jwt.encode(header, payload, private_key)
+            # create a new token and deactivate the old one if a user already has one
             await token_repo.create(user_id, token)
             result = {
                 "token": {token},
@@ -358,17 +369,18 @@ async def list_users_token(
 
 
 @app.delete("/v2/authentications/")
+# This function deletes a user when the user is verified
 async def delete_authenticated_user(
     token: TokenDeleteInput,
-    # body: TokenDeleteInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
     private_key = get_private_key()
     try:
         claims = jwt.decode(encoded, private_key)
+        # This return none if user's input is valid
         if claims.validate() is None:
-            await token_repo.deactivate_token(encoded)
+            token_repo.deactivate_token(encoded)
             return
     except Exception as e:
         return {"Error:" f"{e}"}
@@ -376,6 +388,7 @@ async def delete_authenticated_user(
 
 # test API
 @app.post("/v2/use_token/")
+# This function verify users' token and provide a certain amount of authentication based on their tier
 async def consume_token(
     token: TokenDeleteInput,
     request: Request,
@@ -384,23 +397,29 @@ async def consume_token(
     encoded = token.jwt
     private_key = get_private_key()
     try:
+        # This is when a user does not have a valid token. In this case, the user's IP address is used
         if encoded == "":
-            return await token_repo.use_token(encoded, request.client.host)
+            return token_repo.use_token(encoded, request.client.host)
+        # This is when a user has a proper token and verify their token info
         claims = jwt.decode(encoded, private_key)
         if claims.validate() is None:
-            return await token_repo.use_token(encoded, request.client.host)
+            return token_repo.use_token(encoded, request.client.host)
 
     except Exception as e:
         return e
-    
+
+
 # V2 FRIEND REQUESTS ENDPOINTS
+
 
 # Endpoint to get pending friend requests (incoming or outgoing)
 @app.get("/v2/users/{user_id}/friend-requests/")
 async def get_friend_requests(
-    user_id: str,     # Id of the user whose request we're analyzing
+    user_id: str,  # Id of the user whose request we're analyzing
     response: Response,
-    q: str = Query(..., pattern="^(incoming|outgoing)$"),   # Choosing between incoming or outgoing requests
+    q: str = Query(
+        ..., pattern="^(incoming|outgoing)$"
+    ),  # Choosing between incoming or outgoing requests
     repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     try:
@@ -443,14 +462,14 @@ async def create_friend_request(
         "from": str(friendship.requester_id),
         "to": str(friendship.addressee_id),
         "sent_timestamp": friendship.sent_timestamp.isoformat(),
-        "status": friendship.status
+        "status": friendship.status,
     }
 
 
 # Endpoint to accept or reject a pending friend request (authenticated)
 @app.put("/v2/users/{user_id}/friend-requests/{other_id}")
 async def update_friend_request(
-    user_id: str,   # Id of the user receiving the request
+    user_id: str,  # Id of the user receiving the request
     other_id: str,  # Id of the user who sent the request
     body: dict,
     response: Response,
@@ -463,7 +482,7 @@ async def update_friend_request(
         return {"detail": "Not authorized to update this user"}
     """Receiver accepts or rejects a pending request"""
     try:
-        action = body.get("action") 
+        action = body.get("action")
         # if action wasn't valid, return error
         if action not in ["accept", "reject"]:
             response.status_code = 400
@@ -476,7 +495,7 @@ async def update_friend_request(
         else:
             await repo.delete_request(uuid.UUID(other_id), uuid.UUID(user_id))
             return {"detail": "Friend request rejected"}
-    except Exception as e:    # Catch any other errors
+    except Exception as e:  # Catch any other errors
         response.status_code = 400
         return {"detail": str(e)}
 
@@ -484,8 +503,8 @@ async def update_friend_request(
 # Endpoint to cancel a pending friend request (authenticated)
 @app.delete("/v2/users/{user_id}/friend-requests/{other_id}")
 async def delete_friend_request(
-    user_id: str,     # Id of the requester (who wants to cancel their request)
-    other_id: str,    # Id of the adddressee
+    user_id: str,  # Id of the requester (who wants to cancel their request)
+    other_id: str,  # Id of the adddressee
     response: Response,
     token_user_id: str = Depends(require_token),
     repo: FriendshipRepository = Depends(get_friendship_repository),
@@ -508,64 +527,72 @@ async def delete_friend_request(
     except Exception as e:
         response.status_code = 400
         return {"detail": str(e)}
-    
+
+
 # V2 FRIEND ENDPOINTS
+
 
 # List all the accepted friends for a user
 @app.get("/v2/users/{user_id}/friends/")
 async def list_friends_v2(
     user_id: str,  # Id of the user whose friends we want to list
     response: Response,
-    repo: FriendshipRepository = Depends(get_friendship_repository),  
-    user_repo: UserRepository = Depends(get_user_repository)   
+    repo: FriendshipRepository = Depends(get_friendship_repository),
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
     """List all accepted friends for a user."""
-    user = await user_repo.get_by_user_id(user_id)     # Verify if the usr exists
-    if not user:    
-        response.status_code = 404    # If not, give error
-        return {"detail": "User not found"} 
+    user = await user_repo.get_by_user_id(user_id)  # Verify if the usr exists
+    if not user:
+        response.status_code = 404  # If not, give error
+        return {"detail": "User not found"}
 
-    friendships = await repo.list_friends(uuid.UUID(user_id))  
+    friendships = await repo.list_friends(uuid.UUID(user_id))
     friends = []
 
     for f in friendships:
         # Determine which user is a friend
-        friend_id = f.addressee_id if f.requester_id == uuid.UUID(user_id) else f.requester_id
+        friend_id = (
+            f.addressee_id if f.requester_id == uuid.UUID(user_id) else f.requester_id
+        )
         friend = await user_repo.get_by_user_id(str(friend_id))
         if friend:
-            friends.append(UserOut.from_db_model(friend))  # If friend exists, add to list
+            friends.append(
+                UserOut.from_db_model(friend)
+            )  # If friend exists, add to list
     return {"friends": friends}
+
 
 # Get a friend's details by their user ID
 @app.get("/v2/users/{user_id}/friends/{friend_id}")
 async def get_friend_by_id_v2(
-    user_id: str,       # Id of the user
-    friend_id: str,     # Id of the friend we want to get the details
+    user_id: str,  # Id of the user
+    friend_id: str,  # Id of the friend we want to get the details
     response: Response,
-    repo: FriendshipRepository = Depends(get_friendship_repository),   
-    user_repo: UserRepository = Depends(get_user_repository)
+    repo: FriendshipRepository = Depends(get_friendship_repository),
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
     friendship = await repo.get_friend_by_id(uuid.UUID(user_id), uuid.UUID(friend_id))
     if not friendship:
-        response.status_code = 404        # If no such friendship exists, return 404
-        return {"detail": "User not found"} 
+        response.status_code = 404  # If no such friendship exists, return 404
+        return {"detail": "User not found"}
     # Get the friend's user details
     friend = await user_repo.get_by_user_id(friend_id)
     return {"friend": UserOut.from_db_model(friend)}
 
+
 # Get a friend's details by their name
 @app.get("/v2/users/{user_id}/friends/by-name/{friend_name}")
 async def get_friend_by_name_v2(
-    user_id: str,         # Id of the user
-    friend_name: str,     # Name of the friend we want to get details for
+    user_id: str,  # Id of the user
+    friend_name: str,  # Name of the friend we want to get details for
     response: Response,
     repo: FriendshipRepository = Depends(get_friendship_repository),
-    user_repo: UserRepository = Depends(get_user_repository)
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
     friendship = await repo.get_friend_by_name(uuid.UUID(user_id), friend_name)
     if not friendship:
         response.status_code = 404
-        return {"detail": "User not found"} 
+        return {"detail": "User not found"}
 
     friend_user = await user_repo.get_by_name(friend_name)
     return {"friend": UserOut.from_db_model(friend_user)}
@@ -573,8 +600,8 @@ async def get_friend_by_name_v2(
 # Delete a friendship by friend's user ID (authenticated)
 @app.delete("/v2/users/{user_id}/friends/{friend_id}")
 async def delete_friend_by_id_v2(
-    user_id: str,         # Id of the user
-    friend_id: str,       # Id of the friend to delete  
+    user_id: str,  # Id of the user
+    friend_id: str,  # Id of the friend to delete
     response: Response,
     token_user_id: str = Depends(require_token),
     repo: FriendshipRepository = Depends(get_friendship_repository)
@@ -588,18 +615,18 @@ async def delete_friend_by_id_v2(
     deleted = await repo.delete_friendship(uuid.UUID(user_id), uuid.UUID(friend_id))
     if not deleted:
         response.status_code = 404
-        return {"detail": "User not found"} 
+        return {"detail": "User not found"}
     return {"detail": f"Friendship between {user_id} and {friend_id} deleted"}
 
 # Delete a friendship by friend's name (authenticated)
 @app.delete("/v2/users/{user_id}/friends/by-name/{friend_name}")
 async def delete_friend_by_name_v2(
-    user_id: str,             # Id of the user
-    friend_name: str,         # Name of the friend to delete
+    user_id: str,  # Id of the user
+    friend_name: str,  # Name of the friend to delete
     response: Response,
     token_user_id: str = Depends(require_token),
     repo: FriendshipRepository = Depends(get_friendship_repository),
-    user_repo: UserRepository = Depends(get_user_repository)
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
     # allow people logged in to update themselves
     if token_user_id != user_id:
@@ -612,7 +639,7 @@ async def delete_friend_by_name_v2(
         return {"detail": "User not found"}
 
     deleted = await repo.delete_friendship(uuid.UUID(user_id), friend.id)
-    if not deleted:   
+    if not deleted:
         response.status_code = 404
         return {"detail": "Friendship not found"}
 
