@@ -62,13 +62,13 @@ def require_token(authorization: str = Header(None)):
     return authorization.replace("Bearer ", "").strip()
 
 
-class TokenInput(BaseModel):
+class AuthenticationInput(BaseModel):
     name: str
     password: str
     expiry: str
 
 
-class TokenDeleteInput(BaseModel):
+class TokenInput(BaseModel):
     jwt: str
 
 
@@ -313,20 +313,30 @@ async def change_password_v2(
 async def delete_user_v2(
     user_id: str,
     response: Response,
+    token: TokenInput,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
-    token_user_id: str = Depends(require_token),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # checks if its equal or not and will not allow unautharized to delete data
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to delete this user"}
-
-    deleted = await user_repo.delete_by_id(user_id)
-    if not deleted:
-        response.status_code = 404
-        return {"detail": f"User {user_id} not found"}
-
-    return {"detail": f"User {user_id} deleted successfully"}
+    private_key = get_private_key()
+    claims = jwt.decode(token.jwt, private_key)
+    if claims.validate() is None:
+        # checks if its equal or not and will not allow unautharized to delete data
+        if token_repo.use_token(token.jwt, request.client.host):
+            user_id_uuid = uuid.UUID(user_id)
+            deleted_token = await token_repo.delete(user_id_uuid)
+            if deleted_token:
+                await user_repo.delete(user_id)
+                return {"detail": f"User {user_id} is deleted"}
+            else:
+                response.status_code = 404
+                return {"detail": f"User {user_id} not found"}
+        else:
+            response.status_code = 404
+            return {"detail": f"User {user_id} not found"}
+    else:
+        response.status_code = 401
+        return {"detail": "Token is not verified"}
 
 
 def token_response(token: str):
@@ -337,7 +347,7 @@ def token_response(token: str):
 # This API is used when a user logs in using their new jwt token.
 # This also handles authentication, creating token, and databse updating
 async def list_users_token(
-    body: TokenInput,
+    body: AuthenticationInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
@@ -382,7 +392,7 @@ async def list_users_token(
 @app.delete("/v2/authentications/")
 # This function deletes a user when the user is verified
 async def delete_authenticated_user(
-    token: TokenDeleteInput,
+    token: TokenInput,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
@@ -401,7 +411,7 @@ async def delete_authenticated_user(
 @app.post("/v2/use_token/")
 # This function verify users' token and provide a certain amount of authentication based on their tier
 async def consume_token(
-    token: TokenDeleteInput,
+    token: TokenInput,
     request: Request,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
