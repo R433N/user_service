@@ -86,11 +86,9 @@ class TokenRepository:
         token_result = self.session.execute(token_query).scalar_one_or_none()
         if token_result is None:
             # If no active token is found, then use the user's IP address
-
             if authenticated_required is True:
-                return Response(status_code=429)
+                return Response(status_code=401)
             is_token_valid = rate_limit(ip_address, 0)
-
             if not is_token_valid:
                 return Response(status_code=429)
         else:

@@ -318,25 +318,26 @@ async def delete_user_v2(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if isinstance(result, Response):
+        if result.status_code is 429 or result.status_code == 401:
+            return result
+
     private_key = get_private_key()
     claims = jwt.decode(token.jwt, private_key)
     if claims.validate() is None:
-        # checks if its equal or not and will not allow unautharized to delete data
-        if token_repo.use_token(token.jwt, request.client.host, True):
-            user_id_uuid = uuid.UUID(user_id)
-            deleted_token = await token_repo.delete(user_id_uuid)
-            if deleted_token:
-                await user_repo.delete(user_id)
-                return {"detail": f"User {user_id} is deleted"}
-            else:
-                response.status_code = 404
-                return {"detail": f"User {user_id} not found"}
+        user_id_uuid = uuid.UUID(user_id)
+
+        deleted_token = await token_repo.delete(user_id_uuid)
+        if deleted_token:
+            await user_repo.delete(user_id)
+            return {"detail": f"User {user_id} is deleted"}
         else:
             response.status_code = 404
             return {"detail": f"User {user_id} not found"}
-    else:
-        response.status_code = 401
-        return {"detail": "Token is not verified"}
+
+    response.status_code = 401
+    return {"detail": "Token is not verified"}
 
 
 def token_response(token: str):
