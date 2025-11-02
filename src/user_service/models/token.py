@@ -80,13 +80,19 @@ class TokenRepository:
             return e
 
     # Apply rate-limiting based on user tier if the user is validated
-    def use_token(self, jwt: str, ip_address: str):
+    def use_token(self, jwt: str, ip_address: str, authenticated_required: bool):
 
         token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
         if token_result is None:
             # If no active token is found, then use the user's IP address
+
+            if authenticated_required is True:
+                return Response(status_code=429)
             is_token_valid = rate_limit(ip_address, 0)
+
+            if not is_token_valid:
+                return Response(status_code=429)
         else:
             # If there is an active token, link to the user
             user_stmt = (
@@ -100,10 +106,10 @@ class TokenRepository:
             self.session.commit()
             is_token_valid = rate_limit(token_id_value, user_tier_value)
 
-        if not is_token_valid:
-            return Response(status_code=429)
+            if not is_token_valid:
+                return Response(status_code=429)
 
-        return True
+            return True
 
 
 # Storage for time duration

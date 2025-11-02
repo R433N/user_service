@@ -322,7 +322,7 @@ async def delete_user_v2(
     claims = jwt.decode(token.jwt, private_key)
     if claims.validate() is None:
         # checks if its equal or not and will not allow unautharized to delete data
-        if token_repo.use_token(token.jwt, request.client.host):
+        if token_repo.use_token(token.jwt, request.client.host, True):
             user_id_uuid = uuid.UUID(user_id)
             deleted_token = await token_repo.delete(user_id_uuid)
             if deleted_token:
@@ -420,11 +420,11 @@ async def consume_token(
     try:
         # This is when a user does not have a valid token. In this case, the user's IP address is used
         if encoded == "":
-            return token_repo.use_token(encoded, request.client.host)
+            return token_repo.use_token(encoded, request.client.host, False)
         # This is when a user has a proper token and verify their token info
         claims = jwt.decode(encoded, private_key)
         if claims.validate() is None:
-            return token_repo.use_token(encoded, request.client.host)
+            return token_repo.use_token(encoded, request.client.host, False)
 
     except Exception as e:
         return e
