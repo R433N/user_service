@@ -91,6 +91,8 @@ class TokenRepository:
             is_token_valid = rate_limit(ip_address, 0)
             if not is_token_valid:
                 return Response(status_code=429)
+            else:
+                return None
         else:
             # If there is an active token, link to the user
             user_stmt = (
@@ -107,7 +109,7 @@ class TokenRepository:
             if not is_token_valid:
                 return Response(status_code=429)
 
-            return True
+            return None
 
 
 # Storage for time duration

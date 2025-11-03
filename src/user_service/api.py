@@ -18,14 +18,17 @@ from .models.token import get_token_repository, TokenRepository
 
 from src.event_service.event_routes import router as events_router
 
-from .models.user import get_friendship_repository, FriendshipRepository
+from .models.friendships import (
+    get_friendship_repository,
+    FriendshipRepository,
+    FriendRequestCreate,
+)
 from src.event_service.user_analytics.analytics_routes import router as analytics_router
 import uuid
 from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.user import FriendRequestCreate
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -239,38 +242,6 @@ async def get_user_by_id_v2(
     return {"user": UserOut.from_db_model(user)}
 
 
-# Update user (authenticated) /v2/users/{user_id}
-# needs to receive data in JSON form but we need to
-# @app.put("/v2/users/{user_id}")
-# async def update_user_v2(
-#     user_id: str,
-#     updates: dict,
-#     response: Response,
-#     user_repo: UserRepository = Depends(get_user_repository),
-#     token_user_id: str = Depends(require_token),  ######################################
-# ):
-#     # allow people loggeg in to update themselves
-#     if token_user_id != user_id:
-#         response.status_code = 403
-#         return {"detail": "Not authorized to update this user"}
-
-#     user = await user_repo.get_by_user_id(user_id)
-#     if not user:
-#         response.status_code = 404
-#         return {"detail": "User not found"}
-
-#     # Remove restricted fields
-#     updates.pop("password", None)
-#     updates.pop("id", None)
-
-#     updated_user = await user_repo.update_user(user_id, updates)
-#     if not updated_user:
-#         response.status_code = 404
-#         return {"detail": "User not found"}
-
-#     return {"user": UserOut.from_db_model(updated_user)}
-
-
 @app.put("/v2/users/{user_id}")
 async def update_user_v2(
     user_id: str,
@@ -279,7 +250,7 @@ async def update_user_v2(
     token: str,
     # update_user: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
-    token_repo: TokenRepository = Depends(get_token_repository),
+    # token_repo: TokenRepository = Depends(get_token_repository),
 ):
     private_key = get_private_key()
     claims = jwt.decode(token, private_key)
@@ -291,28 +262,9 @@ async def update_user_v2(
         else:
             response.status_code = 401
             return {"detail": f"User {user_id} is not found"}
-    return True
-
-    # # allow people loggeg in to update themselves
-    # if token.user_id != user_id:
-    #     response.status_code = 403
-    #     return {"detail": "Not authorized to update this user"}
-
-    # user = await user_repo.get_by_user_id(user_id)
-    # if not user:
-    #     response.status_code = 404
-    #     return {"detail": "User not found"}
-
-    # # Remove restricted fields
-    # updates.pop("password", None)
-    # updates.pop("id", None)
-
-    # updated_user = await user_repo.update_user(user_id, updates)
-    # if not updated_user:
-    #     response.status_code = 404
-    #     return {"detail": "User not found"}
-
-    # return {"user": UserOut.from_db_model(updated_user)}
+    else:
+        response.status_code = 401
+        return {"detail": f"User {user_id} is not found"}
 
 
 # delete user (authenticated)
@@ -359,37 +311,6 @@ async def get_user_by_name_v2(
     if not user:
         return {"detail": "User not found"}
     return {"user": UserOut.from_db_model(user)}
-
-
-# Change password (authenticated)
-@app.post("/v2/users/{user_id}/change-password")
-async def change_password_v2(
-    user_id: str,
-    body: dict,
-    response: Response,
-    user_repo: UserRepository = Depends(get_user_repository),
-    token_user_id: str = Depends(require_token),
-):
-    # change the password afeter we can verify that the old one mathced
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to change this user's password"}
-
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": "User not found"}
-
-    old_pw = body.get("password")
-    new_pw = body.get("new_password")
-
-    valid = await user_repo.verify_password(user, old_pw)
-    if not valid:
-        response.status_code = 401
-        return {"detail": "Incorrect current password"}
-
-    await user_repo.update_password(user_id, new_pw)
-    return {"detail": "Password updated successfully"}
 
 
 #######################################################################
