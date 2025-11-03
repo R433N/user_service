@@ -137,9 +137,13 @@ class UserRepository:
         updates.pop("password", None)
         updates.pop("id", None)
 
+        new_password = updates.pop("new_password", None)
+        if new_password:
+            updates["password"] = Password.get_password_hash(new_password)
+        # user_id_uuid = uuid.UUID(user_id)
         stmt = (
             update(User)
-            .where(User.id == (user_id))  # get the user id as a string
+            .where(User.id == user_id)  # get the user id as a string
             .values(**updates)
         )
         result = self.session.execute(stmt)

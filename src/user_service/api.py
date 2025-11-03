@@ -68,6 +68,14 @@ class AuthenticationInput(BaseModel):
     expiry: str
 
 
+class UpdateInput(BaseModel):
+    name: str
+    email: str
+    tier: int
+    password: str
+    new_password: str
+
+
 class TokenInput(BaseModel):
     jwt: str
 
@@ -202,32 +210,6 @@ async def list_users_v2(user_repo: UserRepository = Depends(get_user_repository)
     return {"users": users_out}
 
 
-# Get user by id /v2/users/{user_id}
-@app.get("/v2/users/{user_id}")
-async def get_user_by_id_v2(
-    user_id: str, user_repo: UserRepository = Depends(get_user_repository)
-):
-    # grab the user bu the ID
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        return {"detail": "User not found"}
-    return {"user": UserOut.from_db_model(user)}
-
-
-# Get user by name /v2/users/{user_name}
-@app.get("/v2/users/by-name/{user_name}")
-async def get_user_by_name_v2(
-    user_name: str, user_repo: UserRepository = Depends(get_user_repository)
-):
-    """
-    Get a user by their name (case insensitive).
-    """
-    user = await user_repo.get_by_name(user_name)
-    if not user:
-        return {"detail": "User not found"}
-    return {"user": UserOut.from_db_model(user)}
-
-
 # Create user /v2/users/
 # pretty much identical to user 1 just changed return statement
 @app.post("/v2/users/", status_code=201)
@@ -245,36 +227,138 @@ async def create_user_v2(
         return {"detail": "User already exists"}
 
 
+# Get user by id /v2/users/{user_id}
+@app.get("/v2/users/{user_id}")
+async def get_user_by_id_v2(
+    user_id: str, user_repo: UserRepository = Depends(get_user_repository)
+):
+    # grab the user bu the ID
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        return {"detail": "User not found"}
+    return {"user": UserOut.from_db_model(user)}
+
+
 # Update user (authenticated) /v2/users/{user_id}
 # needs to receive data in JSON form but we need to
+# @app.put("/v2/users/{user_id}")
+# async def update_user_v2(
+#     user_id: str,
+#     updates: dict,
+#     response: Response,
+#     user_repo: UserRepository = Depends(get_user_repository),
+#     token_user_id: str = Depends(require_token),  ######################################
+# ):
+#     # allow people loggeg in to update themselves
+#     if token_user_id != user_id:
+#         response.status_code = 403
+#         return {"detail": "Not authorized to update this user"}
+
+#     user = await user_repo.get_by_user_id(user_id)
+#     if not user:
+#         response.status_code = 404
+#         return {"detail": "User not found"}
+
+#     # Remove restricted fields
+#     updates.pop("password", None)
+#     updates.pop("id", None)
+
+#     updated_user = await user_repo.update_user(user_id, updates)
+#     if not updated_user:
+#         response.status_code = 404
+#         return {"detail": "User not found"}
+
+#     return {"user": UserOut.from_db_model(updated_user)}
+
+
 @app.put("/v2/users/{user_id}")
 async def update_user_v2(
     user_id: str,
-    updates: dict,
     response: Response,
+    updates: dict,
+    token: str,
+    # update_user: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
-    token_user_id: str = Depends(require_token),  ######################################
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # allow people loggeg in to update themselves
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to update this user"}
+    private_key = get_private_key()
+    claims = jwt.decode(token, private_key)
+    if claims.validate() is None:
+        user_id_uuid = uuid.UUID(user_id)
+        updated_user = await user_repo.update_user(user_id_uuid, updates)
+        if updated_user:
+            return {"detail": f"User {user_id} is updated"}
+        else:
+            response.status_code = 401
+            return {"detail": f"User {user_id} is not found"}
+    return True
 
-    user = await user_repo.get_by_user_id(user_id)
+    # # allow people loggeg in to update themselves
+    # if token.user_id != user_id:
+    #     response.status_code = 403
+    #     return {"detail": "Not authorized to update this user"}
+
+    # user = await user_repo.get_by_user_id(user_id)
+    # if not user:
+    #     response.status_code = 404
+    #     return {"detail": "User not found"}
+
+    # # Remove restricted fields
+    # updates.pop("password", None)
+    # updates.pop("id", None)
+
+    # updated_user = await user_repo.update_user(user_id, updates)
+    # if not updated_user:
+    #     response.status_code = 404
+    #     return {"detail": "User not found"}
+
+    # return {"user": UserOut.from_db_model(updated_user)}
+
+
+# delete user (authenticated)
+@app.delete("/v2/users/{user_id}")
+async def delete_user_v2(
+    user_id: str,
+    response: Response,
+    token: TokenInput,
+    request: Request,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if isinstance(result, Response):
+        if result.status_code is 429 or result.status_code == 401:
+            return result
+
+    private_key = get_private_key()
+    claims = jwt.decode(token.jwt, private_key)
+    if claims.validate() is None:
+        user_id_uuid = uuid.UUID(user_id)
+
+        deleted_token = await token_repo.delete(user_id_uuid)
+        if deleted_token:
+            await user_repo.delete(user_id)
+            return {"detail": f"User {user_id} is deleted"}
+        else:
+            response.status_code = 404
+            return {"detail": f"User {user_id} not found"}
+
+    response.status_code = 401
+    return {"detail": "Token is not verified"}
+
+
+# Get user by name /v2/users/{user_name}
+@app.get("/v2/users/by-name/{user_name}")
+async def get_user_by_name_v2(
+    user_name: str, user_repo: UserRepository = Depends(get_user_repository)
+):
+    """
+    Get a user by their name (case insensitive).
+    """
+    user = await user_repo.get_by_name(user_name)
     if not user:
-        response.status_code = 404
         return {"detail": "User not found"}
-
-    # Remove restricted fields
-    updates.pop("password", None)
-    updates.pop("id", None)
-
-    updated_user = await user_repo.update_user(user_id, updates)
-    if not updated_user:
-        response.status_code = 404
-        return {"detail": "User not found"}
-
-    return {"user": UserOut.from_db_model(updated_user)}
+    return {"user": UserOut.from_db_model(user)}
 
 
 # Change password (authenticated)
@@ -308,36 +392,7 @@ async def change_password_v2(
     return {"detail": "Password updated successfully"}
 
 
-# delete user (authenticated)
-@app.delete("/v2/users/{user_id}")
-async def delete_user_v2(
-    user_id: str,
-    response: Response,
-    token: TokenInput,
-    request: Request,
-    user_repo: UserRepository = Depends(get_user_repository),
-    token_repo: TokenRepository = Depends(get_token_repository),
-):
-    result = token_repo.use_token(token.jwt, request.client.host, True)
-    if isinstance(result, Response):
-        if result.status_code is 429 or result.status_code == 401:
-            return result
-
-    private_key = get_private_key()
-    claims = jwt.decode(token.jwt, private_key)
-    if claims.validate() is None:
-        user_id_uuid = uuid.UUID(user_id)
-
-        deleted_token = await token_repo.delete(user_id_uuid)
-        if deleted_token:
-            await user_repo.delete(user_id)
-            return {"detail": f"User {user_id} is deleted"}
-        else:
-            response.status_code = 404
-            return {"detail": f"User {user_id} not found"}
-
-    response.status_code = 401
-    return {"detail": "Token is not verified"}
+#######################################################################
 
 
 def token_response(token: str):
