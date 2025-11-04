@@ -5,7 +5,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, Response, Request, Header, Query
-
+from PIL import Image
 import logging
 from admin.main import ui
 from .models.user import (
@@ -279,7 +279,7 @@ async def delete_user_v2(
 ):
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if isinstance(result, Response):
-        if result.status_code is 429 or result.status_code == 401:
+        if result.status_code == 429 or result.status_code == 401:
             return result
 
     private_key = get_private_key()
@@ -646,3 +646,9 @@ async def delete_friend_by_name_v2(
         return {"detail": "Friendship not found"}
 
     return {"detail": f"Friendship with {friend_name} deleted"}
+
+
+# @app.post("/users/{id}/avatar")
+# async def use_image(user_id: str):
+#     with Image.open("hopper.jpg") as im:
+#         im.rotate(45).show()
