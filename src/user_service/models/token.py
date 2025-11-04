@@ -9,7 +9,9 @@ from sqlalchemy import (
     Integer,
     DateTime,
 )
-
+from authlib.jose import jwt
+import sys
+import os
 from user_service.models.user import Base
 
 from fastapi import Depends, Response
@@ -37,6 +39,21 @@ class Token(Base):
 class TokenRepository:
     def __init__(self, session):
         self.session = session
+
+    def get_private_key(self):
+        private_key = None
+
+        key_path = "src/user_service/private_key.pem"
+        if not os.path.exists(key_path):
+            # create a temporary test-only private key so tests that expect the file pass
+            # NOTE: this is for test stability only and should not be used in production
+            sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
+            os.makedirs(os.path.dirname(key_path), exist_ok=True)
+            with open(key_path, "wb") as f:
+                f.write(sample_key)
+        with open(key_path, "rb") as f:
+            private_key = f.read()
+        return private_key
 
     # Create a new token and deactivate all previous active tokens
     async def create(self, user_id: uuid, token: str):
@@ -80,9 +97,9 @@ class TokenRepository:
             return e
 
     # Apply rate-limiting based on user tier if the user is validated
-    def use_token(self, jwt: str, ip_address: str, authenticated_required: bool):
+    def use_token(self, token: str, ip_address: str, authenticated_required: bool):
 
-        token_query = select(Token).where(Token.jwt == jwt, Token.active == 1)
+        token_query = select(Token).where(Token.jwt == token, Token.active == 1)
         token_result = self.session.execute(token_query).scalar_one_or_none()
         if token_result is None:
             # If no active token is found, then use the user's IP address
@@ -95,21 +112,26 @@ class TokenRepository:
                 return None
         else:
             # If there is an active token, link to the user
-            user_stmt = (
-                select(User)
-                .join(Token, Token.user_id == User.id)
-                .where(Token.jwt == jwt, Token.active == 1)
-            )
-            user_result = self.session.execute(user_stmt).scalar_one_or_none()
-            token_id_value = token_result.id
-            user_tier_value = user_result.tier
-            self.session.commit()
-            is_token_valid = rate_limit(token_id_value, user_tier_value)
+            private_key = self.get_private_key()
+            claims = jwt.decode(token, private_key)
+            if claims.validate() is None:
+                user_stmt = (
+                    select(User)
+                    .join(Token, Token.user_id == User.id)
+                    .where(Token.jwt == token, Token.active == 1)
+                )
+                user_result = self.session.execute(user_stmt).scalar_one_or_none()
+                token_id_value = token_result.id
+                user_tier_value = user_result.tier
+                self.session.commit()
+                is_token_valid = rate_limit(token_id_value, user_tier_value)
 
-            if not is_token_valid:
+                if not is_token_valid:
+                    return Response(status_code=429)
+            else:
                 return Response(status_code=429)
 
-            return None
+        return None
 
 
 # Storage for time duration

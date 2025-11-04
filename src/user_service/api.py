@@ -34,27 +34,6 @@ logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
 
-# with open("src/user_service/private_key.pem", "rb") as f:
-#     private_key = f.read()
-
-private_key = None
-
-
-def get_private_key():
-    global private_key
-    if private_key is None:
-        key_path = "src/user_service/private_key.pem"
-        if not os.path.exists(key_path):
-            # create a temporary test-only private key so tests that expect the file pass
-            # NOTE: this is for test stability only and should not be used in production
-            sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
-            os.makedirs(os.path.dirname(key_path), exist_ok=True)
-            with open(key_path, "wb") as f:
-                f.write(sample_key)
-        with open(key_path, "rb") as f:
-            private_key = f.read()
-    return private_key
-
 
 def require_token(authorization: str = Header(None)):
     """THis used the fastapi import header, basiucally it checks
@@ -250,9 +229,9 @@ async def update_user_v2(
     token: str,
     # update_user: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
-    # token_repo: TokenRepository = Depends(get_token_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    private_key = get_private_key()
+    private_key = token_repo.get_private_key()
     claims = jwt.decode(token, private_key)
     if claims.validate() is None:
         user_id_uuid = uuid.UUID(user_id)
@@ -278,25 +257,18 @@ async def delete_user_v2(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     result = token_repo.use_token(token.jwt, request.client.host, True)
-    if isinstance(result, Response):
-        if result.status_code == 429 or result.status_code == 401:
-            return result
+    if result is not None:
+        return {"Error occurs"}
 
-    private_key = get_private_key()
-    claims = jwt.decode(token.jwt, private_key)
-    if claims.validate() is None:
-        user_id_uuid = uuid.UUID(user_id)
+    user_id_uuid = uuid.UUID(user_id)
 
-        deleted_token = await token_repo.delete(user_id_uuid)
-        if deleted_token:
-            await user_repo.delete(user_id)
-            return {"detail": f"User {user_id} is deleted"}
-        else:
-            response.status_code = 404
-            return {"detail": f"User {user_id} not found"}
-
-    response.status_code = 401
-    return {"detail": "Token is not verified"}
+    deleted_token = await token_repo.delete(user_id_uuid)
+    if deleted_token:
+        await user_repo.delete(user_id)
+        return {"detail": f"User {user_id} is deleted"}
+    else:
+        response.status_code = 404
+        return {"detail": f"User {user_id} not found"}
 
 
 # Get user by name /v2/users/{user_name}
@@ -346,7 +318,7 @@ async def list_users_token(
         # Maximum duration should be time + 1 no matter the expiry date
         max_duration = utc_now + timedelta(hours=1)
         final_expiry = min(expiry_utc, max_duration).replace(microsecond=0)
-        private_key = get_private_key()
+        private_key = token_repo.get_private_key()
         # header, payload based on the professor's website
         if user_id is not None:
             header = {"alg": "RS256"}
@@ -373,13 +345,13 @@ async def delete_authenticated_user(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
-    private_key = get_private_key()
+    private_key = token_repo.get_private_key()
     try:
         claims = jwt.decode(encoded, private_key)
         # This return none if user's input is valid
         if claims.validate() is None:
             token_repo.deactivate_token(encoded)
-            return
+            return {"The authentication is successfully deleted"}
     except Exception as e:
         return {"Error:" f"{e}"}
 
@@ -393,15 +365,13 @@ async def consume_token(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     encoded = token.jwt
-    private_key = get_private_key()
     try:
         # This is when a user does not have a valid token. In this case, the user's IP address is used
         if encoded == "":
             return token_repo.use_token(encoded, request.client.host, False)
         # This is when a user has a proper token and verify their token info
-        claims = jwt.decode(encoded, private_key)
-        if claims.validate() is None:
-            return token_repo.use_token(encoded, request.client.host, False)
+        else:
+            return token_repo.use_token(encoded, request.client.host, True)
 
     except Exception as e:
         return e
