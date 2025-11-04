@@ -225,22 +225,26 @@ async def get_user_by_id_v2(
 async def update_user_v2(
     user_id: str,
     response: Response,
-    updates: dict,
-    token: str,
-    # update_user: UpdateInput,
+    token: TokenInput,
+    # updates: dict,
+    request: Request,
+    update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    private_key = token_repo.get_private_key()
-    claims = jwt.decode(token, private_key)
-    if claims.validate() is None:
-        user_id_uuid = uuid.UUID(user_id)
-        updated_user = await user_repo.update_user(user_id_uuid, updates)
-        if updated_user:
-            return {"detail": f"User {user_id} is updated"}
-        else:
-            response.status_code = 401
-            return {"detail": f"User {user_id} is not found"}
+    # private_key = token_repo.get_private_key()
+    # claims = jwt.decode(token, private_key)
+    # if claims.validate() is None:
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+    updates = update_in.model_dump(
+        exclude_none=True, exclude={"id", "password", "token"}
+    )
+    user_id_uuid = uuid.UUID(user_id)
+    updated_user = await user_repo.update_user(user_id_uuid, updates)
+    if updated_user:
+        return {"detail": f"User {user_id} is updated"}
     else:
         response.status_code = 401
         return {"detail": f"User {user_id} is not found"}
