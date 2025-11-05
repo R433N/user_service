@@ -238,9 +238,8 @@ async def update_user_v2(
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
-    updates = update_in.model_dump(
-        exclude_none=True, exclude={"id", "password", "token"}
-    )
+    # Converting TokenInput class to dict class
+    updates = update_in.model_dump(exclude={"id", "password", "token"})
     user_id_uuid = uuid.UUID(user_id)
     updated_user = await user_repo.update_user(user_id_uuid, updates)
     if updated_user:
