@@ -185,10 +185,10 @@ def test_use_ip_limit(token_repo):
     jwt_value = ""
 
     # act
-    result = token_repo.use_token(jwt_value, ip)
+    result = token_repo.use_token(jwt_value, ip, False)
 
     # assert
-    assert result is True
+    assert result is None
 
 
 def test_too_many_ip_calls(token_repo):
@@ -198,11 +198,11 @@ def test_too_many_ip_calls(token_repo):
     jwt_value = ""
 
     # act
-    first = token_repo.use_token(jwt_value, ip)
-    second = token_repo.use_token(jwt_value, ip)
+    first = token_repo.use_token(jwt_value, ip, False)
+    second = token_repo.use_token(jwt_value, ip, False)
 
     # assert
-    assert first is True
+    assert first is None
     assert second.status_code == 429
 
 
@@ -229,10 +229,10 @@ def test_active_token_allows_request(token_repo, session, created_user):
     session.commit()
 
     # act
-    result = token_repo.use_token(jwt_value, ip)
+    result = token_repo.use_token(jwt_value, ip, False)
 
     # assert
-    assert result is True
+    assert result is None
 
 
 def test_use_inactive_token(token_repo, session, created_user):
@@ -257,11 +257,11 @@ def test_use_inactive_token(token_repo, session, created_user):
     session.commit()
 
     # act
-    first = token_repo.use_token(jwt_value, "1.2.3.4")
-    second = token_repo.use_token(jwt_value, "1.2.3.4")
+    first = token_repo.use_token(jwt_value, "1.2.3.4", False)
+    second = token_repo.use_token(jwt_value, "1.2.3.4", False)
 
     # assert
-    assert first is True
+    assert first is None
     assert hasattr(second, "status_code")
     assert second.status_code == 429
 
@@ -272,16 +272,16 @@ def test_different_ips(token_repo):
     jwt_value = ""
 
     # act
-    first_ip_first = token_repo.use_token(jwt_value, "1.2.3.4")
-    first_ip_second = token_repo.use_token(jwt_value, "1.2.3.4")
+    first_ip_first = token_repo.use_token(jwt_value, "1.2.3.4", False)
+    first_ip_second = token_repo.use_token(jwt_value, "1.2.3.4", False)
 
-    second_ip_first = token_repo.use_token(jwt_value, "1.1.1.1")
-    second_ip_second = token_repo.use_token(jwt_value, "1.1.1.1")
+    second_ip_first = token_repo.use_token(jwt_value, "1.1.1.1", False)
+    second_ip_second = token_repo.use_token(jwt_value, "1.1.1.1", False)
 
     # assert
-    assert first_ip_first is True
+    assert first_ip_first is None
     assert first_ip_second.status_code == 429
-    assert second_ip_first is True
+    assert second_ip_first is None
     assert second_ip_second.status_code == 429
 
 
