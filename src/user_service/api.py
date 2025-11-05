@@ -522,7 +522,7 @@ async def delete_friend_request(
 async def list_friends_v2(
     user_id: str,  # Id of the user whose friends we want to list
     response: Response,
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    friend_repo: FriendshipRepository = Depends(get_friendship_repository),
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     """List all accepted friends for a user."""
@@ -531,7 +531,7 @@ async def list_friends_v2(
         response.status_code = 404  # If not, give error
         return {"detail": "User not found"}
 
-    friendships = await repo.list_friends(uuid.UUID(user_id))
+    friendships = await friend_repo.list_friends(uuid.UUID(user_id))
     friends = []
 
     for f in friendships:

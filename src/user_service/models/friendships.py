@@ -84,20 +84,15 @@ class FriendshipRepository:
 
     # Assign friendships to a unique user id(reference)
     async def list_friends(self, user_id: uuid.UUID):
-        friends = (
-            self.session.execute(
-                select(Friendship).where(
-                    (
-                        (Friendship.requester_id == user_id)
-                        | (Friendship.addressee_id == user_id)
-                    )
-                    & (Friendship.status == "accepted")
-                )
+        stmt = select(Friendship).where(
+            (
+                (Friendship.requester_id == user_id)
+                | (Friendship.addressee_id == user_id)
             )
-            .scalars()
-            .all()
+            & (Friendship.status == "accepted")
         )
-        return friends
+        result = self.session.execute(stmt).scalars().all()
+        return result
 
     # Version2 related methods
     # Get pending requests based on direction (incoming or outgoing)
