@@ -12,6 +12,8 @@ from user_service.models.user import Base
 from sqlalchemy.exc import IntegrityError
 from user_service.models.user import User
 import uuid
+import time
+from datetime import datetime, timezone
 
 
 # Friendship System
@@ -25,7 +27,9 @@ class Friendship(Base):
         UUID(as_uuid=True), nullable=False
     )  # user who receives request
     status = Column(String, nullable=False, default="pending")  # pending or accepted
-    sent_timestamp = Column(DateTime, nullable=False, default=datetime.utcnow)
+    sent_timestamp = Column(
+        DateTime, nullable=False, default=datetime.now(timezone.utc)
+    )
 
 
 class FriendRequestCreate(BaseModel):

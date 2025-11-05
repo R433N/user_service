@@ -293,7 +293,7 @@ async def get_user_by_name_v2(
 
 
 # ----------------------------------------------------------------------
-#                           Token and Limits
+#                         Tokens and Limits
 
 
 def token_response(token: str):
@@ -459,7 +459,6 @@ async def update_friend_request(
     repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
-
     # """Receiver accepts or rejects a pending request"""
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
@@ -514,7 +513,8 @@ async def delete_friend_request(
         return {"detail": str(e)}
 
 
-# V2 FRIEND ENDPOINTS
+# ------------------------------------------------------------------------------------------
+#                                 V2 User FRIENDS
 
 
 # List all the accepted friends for a user
@@ -589,16 +589,21 @@ async def delete_friend_by_id_v2(
     user_id: str,  # Id of the user
     friend_id: str,  # Id of the friend to delete
     response: Response,
-    token_user_id: str = Depends(require_token),
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    # token_user_id: str = Depends(require_token),
+    token: TokenInput,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+    friend_repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to update this user"}
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
     """Authenticated delete friendship by ID."""
     # Attempt to delete the friendship
-    deleted = await repo.delete_friendship(uuid.UUID(user_id), uuid.UUID(friend_id))
+    deleted = await friend_repo.delete_friendship(
+        uuid.UUID(user_id), uuid.UUID(friend_id)
+    )
     if not deleted:
         response.status_code = 404
         return {"detail": "User not found"}
@@ -611,21 +616,24 @@ async def delete_friend_by_name_v2(
     user_id: str,  # Id of the user
     friend_name: str,  # Name of the friend to delete
     response: Response,
-    token_user_id: str = Depends(require_token),
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    # token_user_id: str = Depends(require_token),
+    token: TokenInput,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+    friend_repo: FriendshipRepository = Depends(get_friendship_repository),
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     # allow people logged in to update themselves
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to update this user"}
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
     """Authenticated delete friendship by friend's name."""
     friend = await user_repo.get_by_name(friend_name)
     if not friend:
         response.status_code = 404
         return {"detail": "User not found"}
 
-    deleted = await repo.delete_friendship(uuid.UUID(user_id), friend.id)
+    deleted = await friend_repo.delete_friendship(uuid.UUID(user_id), friend.id)
     if not deleted:
         response.status_code = 404
         return {"detail": "Friendship not found"}
