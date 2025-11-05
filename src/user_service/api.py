@@ -288,7 +288,8 @@ async def get_user_by_name_v2(
     return {"user": UserOut.from_db_model(user)}
 
 
-#######################################################################
+# ----------------------------------------------------------------------
+#                           Token and Limits
 
 
 def token_response(token: str):
@@ -380,7 +381,8 @@ async def consume_token(
         return e
 
 
-# V2 FRIEND REQUESTS ENDPOINTS
+# ------------------------------------------------------------------------------------------
+#                                 FRIEND REQUESTS
 
 
 # Endpoint to get pending friend requests (incoming or outgoing)
@@ -413,15 +415,16 @@ async def get_friend_requests(
 @app.post("/v2/users/{user_id}/friend-requests/")
 async def create_friend_request(
     user_id: str,  # Id of the user sending the request
+    token: TokenInput,
     request: FriendRequestCreate,  # Body containing the addressee id
-    response: Response,
+    request_ip: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+    # token_user_id: str = Depends(require_token),
     repo: FriendshipRepository = Depends(get_friendship_repository),
-    token_user_id: str = Depends(require_token),
 ):
-    # allow people logged in to update themselves
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to update this user"}
+    result = token_repo.use_token(token.jwt, request_ip.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
     friendship = await repo.send_request(  # Call send_request method
         requester_id=uuid.UUID(
             user_id
