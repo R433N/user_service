@@ -58,6 +58,10 @@ class UpdateInput(BaseModel):
     new_password: str
 
 
+class RequestAccept(BaseModel):
+    action: str
+
+
 class TokenInput(BaseModel):
     jwt: str
 
@@ -447,18 +451,21 @@ async def create_friend_request(
 async def update_friend_request(
     user_id: str,  # Id of the user receiving the request
     other_id: str,  # Id of the user who sent the request
-    body: dict,
+    token: TokenInput,
+    body: RequestAccept,
     response: Response,
-    token_user_id: str = Depends(require_token),
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
     repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to update this user"}
-    """Receiver accepts or rejects a pending request"""
+
+    # """Receiver accepts or rejects a pending request"""
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
     try:
-        action = body.get("action")
+        action = body.action
         # if action wasn't valid, return error
         if action not in ["accept", "reject"]:
             response.status_code = 400
