@@ -489,13 +489,15 @@ async def delete_friend_request(
     user_id: str,  # Id of the requester (who wants to cancel their request)
     other_id: str,  # Id of the adddressee
     response: Response,
-    token_user_id: str = Depends(require_token),
+    request: Request,
+    token: TokenInput,
+    token_repo: TokenRepository = Depends(get_token_repository),
     repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
-    if token_user_id != user_id:
-        response.status_code = 403
-        return {"detail": "Not authorized to update this user"}
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
     """Requester cancels a pending request"""
     try:
         # Try to delete the pending request
