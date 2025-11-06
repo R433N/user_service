@@ -26,6 +26,15 @@ class AvatarRespository:
         avatar_path = AVATAR_DIR / f"{user_id}.png"
         img.save(avatar_path, format="PNG")
 
+    def delete_avatar(self, user_id: str) -> bool:
+        path = AVATAR_DIR / f"{user_id}.png"
+        if not path.exists():
+            return False
+        path.unlink()
+        # self.session.delete(path)
+        # self.session.commit()
+        return True
+
 
 # return AvatarRespository
 def get_avatar_repository(db: Session = Depends(get_db)) -> AvatarRespository:

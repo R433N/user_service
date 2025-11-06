@@ -491,7 +491,7 @@ async def delete_friend_request(
     request: Request,
     token: TokenInput,
     token_repo: TokenRepository = Depends(get_token_repository),
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    friend_repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
     result = token_repo.use_token(token.jwt, request.client.host, True)
@@ -500,7 +500,9 @@ async def delete_friend_request(
     """Requester cancels a pending request"""
     try:
         # Try to delete the pending request
-        deleted = await repo.delete_request(uuid.UUID(user_id), uuid.UUID(other_id))
+        deleted = await friend_repo.delete_request(
+            uuid.UUID(user_id), uuid.UUID(other_id)
+        )
         # If no such pending request exists, return 404
         if not deleted:
             response.status_code = 404
@@ -755,3 +757,27 @@ async def update_profile_picture(
         return {"detail": f"Avatar updated for user {user_id}"}
     except Exception as e:
         return {"detail": f"{e}"}
+
+
+@app.delete("/v2/users/{user_id}/avatar")
+async def delete_profile_picture(
+    user_id: str,
+    token: TokenInput,
+    request: Request,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+    deleted = avatar_repo.delete_avatar(user_id)
+    if not deleted:
+        response.status_code = 404
+        return {"detail": "Avatar not found"}
+    return {"detail": f"Avatar deleted for user {user_id}"}
