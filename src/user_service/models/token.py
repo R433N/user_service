@@ -131,7 +131,7 @@ class TokenRepository:
                         return Response(status_code=429)
                 else:
                     return Response(status_code=429)
-        except Exception as e:
+        except Exception:
             return Response(status_code=401)
 
         return None
