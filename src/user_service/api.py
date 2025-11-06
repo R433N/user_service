@@ -616,7 +616,6 @@ async def delete_friend_by_name_v2(
     user_id: str,  # Id of the user
     friend_name: str,  # Name of the friend to delete
     response: Response,
-    # token_user_id: str = Depends(require_token),
     token: TokenInput,
     request: Request,
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -641,10 +640,6 @@ async def delete_friend_by_name_v2(
     return {"detail": f"Friendship with {friend_name} deleted"}
 
 
-# @app.post("/users/{id}/avatar")
-# async def use_image(user_id: str):
-#     with Image.open("hopper.jpg") as im:
-#         im.rotate(45).show()
 @app.post("/users/{id}/avatar")
 async def upload_avatar(
     id: str,
@@ -671,3 +666,26 @@ async def get_avatar(id: str):
 
 
 ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+
+
+@app.get("/v2/users/{user_id}/avatar")
+async def get_avatar(
+    user_id: str,
+    response: Response,
+    token: TokenInput,
+    request: Request,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+    user = await user_repo.get_by_user_id(uuid.UUID(user_id))
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+    avatar_path = AVATAR_DIR / f"{user_id}.png"
+    if not avatar_path.exists():
+        response.status_code = 404
+        return {"detail": "Avatar not found"}
+    return FileResponse(avatar_path, media_type="image/png")
