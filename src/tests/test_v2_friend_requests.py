@@ -1,14 +1,10 @@
 from fastapi.testclient import TestClient
-from unittest.mock import AsyncMock
 import uuid
 from types import SimpleNamespace
-from user_service.api import app, create_user, get_friendship_repository
+from user_service.api import app, get_friendship_repository
 from datetime import datetime, timezone
-from user_service.models.token import get_token_repository, TokenRepository
-from user_service.models.friendships import (
-    get_friendship_repository,
-    FriendshipRepository,
-)
+from user_service.models.token import get_token_repository
+
 import os
 
 sent_timestamp = datetime.now(timezone.utc)

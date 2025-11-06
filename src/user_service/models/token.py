@@ -10,7 +10,6 @@ from sqlalchemy import (
     DateTime,
 )
 from authlib.jose import jwt
-import sys
 import os
 from user_service.models.user import Base
 
@@ -133,8 +132,7 @@ class TokenRepository:
                 else:
                     return Response(status_code=429)
         except Exception as e:
-            return e
-            # return Response(status_code=401)
+            return Response(status_code=401)
 
         return None
 

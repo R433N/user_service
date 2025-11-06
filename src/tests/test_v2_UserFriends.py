@@ -3,7 +3,6 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from fastapi.testclient import TestClient
-import json
 import os
 
 from src.user_service.api import app, get_user_repository, get_friendship_repository

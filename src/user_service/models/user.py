@@ -6,8 +6,6 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
-from sqlalchemy import DateTime
-from datetime import datetime
 
 from sqlalchemy.exc import IntegrityError
 

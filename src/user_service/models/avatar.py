@@ -1,11 +1,9 @@
-import os, sys
 import io
 from PIL import Image
 from pathlib import Path
-from fastapi import Depends, Response
+from fastapi import Depends
 from shared.database import get_db
-from sqlalchemy import String, select, insert, delete, Column, UUID, Integer, update
-from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
+from sqlalchemy.orm import Session
 
 AVATAR_DIR = Path("media/avatars")
 AVATAR_DIR.mkdir(parents=True, exist_ok=True)
@@ -31,8 +29,6 @@ class AvatarRespository:
         if not path.exists():
             return False
         path.unlink()
-        # self.session.delete(path)
-        # self.session.commit()
         return True
 
 

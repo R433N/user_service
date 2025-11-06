@@ -13,7 +13,6 @@ from datetime import datetime, timezone
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-client = TestClient(app)
 os.environ["DATABASE_HOST"] = "localhost"
 os.environ["DATABASE_USER"] = "test"
 os.environ["DATABASE_PASSWORD"] = "test"

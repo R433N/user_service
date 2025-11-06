@@ -1,18 +1,12 @@
-from sqlalchemy import String, select, insert, delete, Column, UUID, Integer, update
-from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
+from sqlalchemy import String, select, Column, UUID
+from sqlalchemy.orm import Session
 from fastapi import Depends
 from shared.database import get_db
-from pydantic import BaseModel, EmailStr
-from user_service.password import Password
-import re
-from nicegui import ui
+from pydantic import BaseModel
 from sqlalchemy import DateTime
-from datetime import datetime
 from user_service.models.user import Base
-from sqlalchemy.exc import IntegrityError
 from user_service.models.user import User
 import uuid
-import time
 from datetime import datetime, timezone
 
 
