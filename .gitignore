@@ -4,3 +4,4 @@ launch.json
 debug_local.py
 *.pem
 *.png
+media/avatars/
