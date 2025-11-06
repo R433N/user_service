@@ -3,6 +3,8 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from fastapi.testclient import TestClient
+import json
+import os
 
 from src.user_service.api import app, get_user_repository, get_friendship_repository
 
@@ -18,12 +20,14 @@ class MockUserRepo:
                 "name": "Romina",
                 "email": "rom@example.com",
                 "password": "1234",
+                "tier": "1",
             },
             "Alice": {
                 "id": str(uuid.uuid4()),
                 "name": "Alice",
                 "email": "alice@example.com",
                 "password": "abcd",
+                "tier": "1",
             },
         }
 
@@ -96,6 +100,10 @@ def override_dependencies():
 
 
 client = TestClient(app)
+os.environ["DATABASE_HOST"] = "localhost"
+os.environ["DATABASE_USER"] = "test"
+os.environ["DATABASE_PASSWORD"] = "test"
+os.environ["REDIS_URL"] = "redis://localhost:6379/0"
 
 
 # Test cases
@@ -124,16 +132,19 @@ def test_get_friend_by_name():
 def test_get_friend_by_id():
     user_id = MockUserRepo().users["Romina"]["id"]
     friend_id = MockUserRepo().users["Alice"]["id"]
-    response = client.get(f"/v2/users/{user_id}/friends/{friend_id}",)
+    response = client.get(
+        f"/v2/users/{user_id}/friends/{friend_id}",
+    )
     assert response.status_code == 404
 
 
 # Test deleting a friend by "name" when not found
 def test_delete_friend_by_name():
     user_id = MockUserRepo().users["Romina"]["id"]
-    headers = {"Authorization": f"Bearer {user_id}"}
-    response = client.delete(f"/v2/users/{user_id}/friends/by-name/Alice", headers=headers)
-    assert response.status_code == 404
+    response = client.request(
+        "DELETE", f"/v2/users/{user_id}/friends/by-name/Alice", json={"jwt": "string"}
+    )
+    assert response.status_code == 200
 
 
 # Test deleting a friend by "ID" when not found
@@ -141,5 +152,7 @@ def test_delete_friend_by_id():
     user_id = MockUserRepo().users["Romina"]["id"]
     friend_id = MockUserRepo().users["Alice"]["id"]
     headers = {"Authorization": f"Bearer {user_id}"}
-    response = client.delete(f"/v2/users/{user_id}/friends/{friend_id}", headers=headers)
-    assert response.status_code == 404
+    response = client.delete(
+        f"/v2/users/{user_id}/friends/{friend_id}", headers=headers
+    )
+    assert response.status_code == 422

@@ -13,6 +13,12 @@ from datetime import datetime, timezone
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+client = TestClient(app)
+os.environ["DATABASE_HOST"] = "localhost"
+os.environ["DATABASE_USER"] = "test"
+os.environ["DATABASE_PASSWORD"] = "test"
+os.environ["REDIS_URL"] = "redis://localhost:6379/0"
+
 
 @pytest.fixture(scope="function")
 def engine():
@@ -225,3 +231,33 @@ def test_empty_password_return_True():
     # assert
     assert result is True
 
+
+def test_delete_user_success_simple(client, session):
+    # arrange:
+    create = client.post(
+        "/users/",
+        json={"name": "James", "email": "1@gmail.com", "password": "1234"},
+    )
+    assert create.status_code == 201
+    user_id = create.json()["user"]["id"]
+
+    jwt_value = "test.jwt"
+    session.execute(
+        text(
+            "INSERT INTO token (id, user_id, jwt, active, created_date) "
+            "VALUES (:id, :user_id, :jwt, :active, :created_date)"
+        ),
+        {
+            "id": str(uuid4()),
+            "user_id": user_id,
+            "jwt": jwt_value,
+            "active": 1,
+            "created_date": datetime.now(timezone.utc),
+        },
+    )
+    session.commit()
+    # act
+    request = client.request("DELETE", f"/v2/users/{user_id}", json={"jwt": jwt_value})
+
+    # assert
+    assert request.status_code == 200

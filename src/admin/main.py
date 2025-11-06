@@ -100,13 +100,6 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
             "required": True,
             "align": "left",
         },
-        # {
-        #     "name": "avatar",
-        #     "label": "Avatar",
-        #     "field": "avatar",
-        #     "required": False,
-        #     "align": "left",
-        # },
     ]
     table = ui.table(
         columns=columns, rows=users, row_key="id", on_select=toggle_delete_button

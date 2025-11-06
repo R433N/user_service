@@ -98,38 +98,42 @@ class TokenRepository:
 
     # Apply rate-limiting based on user tier if the user is validated
     def use_token(self, token: str, ip_address: str, authenticated_required: bool):
+        try:
 
-        token_query = select(Token).where(Token.jwt == token, Token.active == 1)
-        token_result = self.session.execute(token_query).scalar_one_or_none()
-        if token_result is None:
-            # If no active token is found, then use the user's IP address
-            if authenticated_required is True:
-                return Response(status_code=401)
-            is_token_valid = rate_limit(ip_address, 0)
-            if not is_token_valid:
-                return Response(status_code=429)
-            else:
-                return None
-        else:
-            # If there is an active token, link to the user
-            private_key = self.get_private_key()
-            claims = jwt.decode(token, private_key)
-            if claims.validate() is None:
-                user_stmt = (
-                    select(User)
-                    .join(Token, Token.user_id == User.id)
-                    .where(Token.jwt == token, Token.active == 1)
-                )
-                user_result = self.session.execute(user_stmt).scalar_one_or_none()
-                token_id_value = token_result.id
-                user_tier_value = user_result.tier
-                self.session.commit()
-                is_token_valid = rate_limit(token_id_value, user_tier_value)
-
+            token_query = select(Token).where(Token.jwt == token, Token.active == 1)
+            token_result = self.session.execute(token_query).scalar_one_or_none()
+            if token_result is None:
+                # If no active token is found, then use the user's IP address
+                if authenticated_required is True:
+                    return Response(status_code=401)
+                is_token_valid = rate_limit(ip_address, 0)
                 if not is_token_valid:
                     return Response(status_code=429)
+                else:
+                    return None
             else:
-                return Response(status_code=429)
+                # If there is an active token, link to the user
+                private_key = self.get_private_key()
+
+                claims = jwt.decode(token, private_key)
+                if claims.validate() is None:
+                    user_stmt = (
+                        select(User)
+                        .join(Token, Token.user_id == User.id)
+                        .where(Token.jwt == token, Token.active == 1)
+                    )
+                    user_result = self.session.execute(user_stmt).scalar_one_or_none()
+                    token_id_value = token_result.id
+                    user_tier_value = user_result.tier
+                    self.session.commit()
+                    is_token_valid = rate_limit(token_id_value, user_tier_value)
+
+                    if not is_token_valid:
+                        return Response(status_code=429)
+                else:
+                    return Response(status_code=429)
+        except Exception:
+            return Response(status_code=401)
 
         return None
 

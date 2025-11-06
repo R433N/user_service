@@ -14,8 +14,10 @@ from .models.user import (
     UserSchema,
     get_user_repository,
 )
+from .models.avatar import get_avatar_repository, AVATAR_DIR, AvatarRespository
 from .models.token import get_token_repository, TokenRepository
-
+from fastapi import UploadFile, File
+from fastapi.responses import FileResponse
 from src.event_service.event_routes import router as events_router
 
 from .models.friendships import (
@@ -121,8 +123,6 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
     user = await user_repo.get_by_user_id(id)
     return {"user": UserOut.from_db_model(user)}
 
-
-ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
 
 # include event service routes (v2 events)
 app.include_router(events_router)
@@ -645,3 +645,29 @@ async def delete_friend_by_name_v2(
 # async def use_image(user_id: str):
 #     with Image.open("hopper.jpg") as im:
 #         im.rotate(45).show()
+@app.post("/users/{id}/avatar")
+async def upload_avatar(
+    id: str,
+    file: UploadFile = File(...),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    if not file.content_type.startswith("image/"):
+        return "Invalid file type"
+
+    try:
+        content = await file.read()
+        avatar_repo.save_avatar(id, content)
+        return {"detail": f"Avatar uploaded for user {id}"}
+    except Exception as e:
+        return {"detail": f"{e}"}
+
+
+@app.get("/users/{id}/avatar")
+async def get_avatar(id: str):
+    avatar_path = AVATAR_DIR / f"{id}.png"
+    if not avatar_path.exists():
+        return {"detail": "Avatar not found"}
+    return FileResponse(avatar_path, media_type="image/png")
+
+
+ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
