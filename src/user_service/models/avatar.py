@@ -1,38 +1,37 @@
-# import os, sys
-# from PIL import Image
-# from sqlalchemy import String, select, insert, delete, Column, UUID, Integer, update
-# from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
+import io
+from PIL import Image
+from pathlib import Path
+from fastapi import Depends
+from shared.database import get_db
+from sqlalchemy.orm import Session
+
+AVATAR_DIR = Path("media/avatars")
+AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# class AvatarRespository:
-#     def __init__(self, session: Session):
-#         self.session = session
+class AvatarRespository:
+    def __init__(self, session: Session):
+        self.session = session
 
-#     def roll(im: Image.Image, delta: int) -> Image.Image:
-#         """Roll an image sideways."""
-#         xsize, ysize = im.size
+    def save_avatar(self, user_id: str, image_bytes: bytes) -> None:
+        img = Image.open(io.BytesIO(image_bytes))
 
-#         delta = delta % xsize
-#         if delta == 0:
-#             return im
+        if img.mode != "RGB":
+            img = img.convert("RGB")
 
-#         part1 = im.crop((0, 0, delta, ysize))
-#         part2 = im.crop((delta, 0, xsize, ysize))
-#         im.paste(part1, (xsize - delta, 0, xsize, ysize))
-#         im.paste(part2, (0, 0, xsize - delta, ysize))
+        img = img.resize((80, 80), Image.LANCZOS)
 
-#         return im
+        avatar_path = AVATAR_DIR / f"{user_id}.png"
+        img.save(avatar_path, format="PNG")
 
-#     def merge(im1: Image.Image, im2: Image.Image) -> Image.Image:
-#         w = im1.size[0] + im2.size[0]
-#         h = max(im1.size[1], im2.size[1])
-#         im = Image.new("RGBA", (w, h))
+    def delete_avatar(self, user_id: str) -> bool:
+        path = AVATAR_DIR / f"{user_id}.png"
+        if not path.exists():
+            return False
+        path.unlink()
+        return True
 
-#         im.paste(im1)
-#         im.paste(im2, (im1.size[0], 0))
 
-#         return im
-
-#     def rotate(im: Image.Image, degree) -> Image.Image:
-#         out = im.rotate(degree)
-#         return out
+# return AvatarRespository
+def get_avatar_repository(db: Session = Depends(get_db)) -> AvatarRespository:
+    return AvatarRespository(db)

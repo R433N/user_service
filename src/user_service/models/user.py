@@ -6,8 +6,6 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
-from sqlalchemy import DateTime
-from datetime import datetime
 
 from sqlalchemy.exc import IntegrityError
 
@@ -232,4 +230,9 @@ class UserOut(BaseModel):
     @classmethod
     def from_db_model(cls, user: User) -> "UserOut":
         """Create a UserOut from a User"""
-        return cls(id=str(user.id), name=user.name, email=user.email, tier=user.tier)
+        return cls(
+            id=str(user.id),
+            name=user.name,
+            email=user.email,
+            tier=user.tier,
+        )

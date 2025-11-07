@@ -5,7 +5,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, Response, Request, Header, Query
-from PIL import Image
 import logging
 from admin.main import ui
 from .models.user import (
@@ -14,8 +13,10 @@ from .models.user import (
     UserSchema,
     get_user_repository,
 )
+from .models.avatar import get_avatar_repository, AVATAR_DIR, AvatarRespository
 from .models.token import get_token_repository, TokenRepository
-
+from fastapi import UploadFile, File
+from fastapi.responses import FileResponse
 from src.event_service.event_routes import router as events_router
 
 from .models.friendships import (
@@ -121,8 +122,6 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
     user = await user_repo.get_by_user_id(id)
     return {"user": UserOut.from_db_model(user)}
 
-
-ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
 
 # include event service routes (v2 events)
 app.include_router(events_router)
@@ -491,7 +490,7 @@ async def delete_friend_request(
     request: Request,
     token: TokenInput,
     token_repo: TokenRepository = Depends(get_token_repository),
-    repo: FriendshipRepository = Depends(get_friendship_repository),
+    friend_repo: FriendshipRepository = Depends(get_friendship_repository),
 ):
     # allow people logged in to update themselves
     result = token_repo.use_token(token.jwt, request.client.host, True)
@@ -500,7 +499,9 @@ async def delete_friend_request(
     """Requester cancels a pending request"""
     try:
         # Try to delete the pending request
-        deleted = await repo.delete_request(uuid.UUID(user_id), uuid.UUID(other_id))
+        deleted = await friend_repo.delete_request(
+            uuid.UUID(user_id), uuid.UUID(other_id)
+        )
         # If no such pending request exists, return 404
         if not deleted:
             response.status_code = 404
@@ -616,7 +617,6 @@ async def delete_friend_by_name_v2(
     user_id: str,  # Id of the user
     friend_name: str,  # Name of the friend to delete
     response: Response,
-    # token_user_id: str = Depends(require_token),
     token: TokenInput,
     request: Request,
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -641,7 +641,142 @@ async def delete_friend_by_name_v2(
     return {"detail": f"Friendship with {friend_name} deleted"}
 
 
-# @app.post("/users/{id}/avatar")
-# async def use_image(user_id: str):
-#     with Image.open("hopper.jpg") as im:
-#         im.rotate(45).show()
+@app.post("/users/{id}/avatar")
+async def upload_avatar(
+    id: str,
+    file: UploadFile = File(...),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    if not file.content_type.startswith("image/"):
+        return "Invalid file type"
+
+    try:
+        content = await file.read()
+        avatar_repo.save_avatar(id, content)
+        return {"detail": f"Avatar uploaded for user {id}"}
+    except Exception as e:
+        return {"detail": f"{e}"}
+
+
+@app.get("/users/{id}/avatar")
+async def get_avatar(id: str):
+    avatar_path = AVATAR_DIR / f"{id}.png"
+    if not avatar_path.exists():
+        return {"detail": "Avatar not found"}
+    return FileResponse(avatar_path, media_type="image/png")
+
+
+ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+
+
+@app.get("/v2/users/{user_id}/avatar")
+async def get_avatar_v2(
+    user_id: str,
+    response: Response,
+    token: str,
+    request: Request,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    result = token_repo.use_token(token, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+    avatar_path = AVATAR_DIR / f"{user_id}.png"
+    if not avatar_path.exists():
+        response.status_code = 404
+        return {"detail": "Avatar not found"}
+    return FileResponse(avatar_path, media_type="image/png")
+
+
+@app.post("/v2/users/{user_id}/avatar")
+async def create_profile_picture(
+    user_id: str,
+    # token: TokenInput,
+    token: str,
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...),
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    result = token_repo.use_token(token, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+
+    if not file.content_type.startswith("image/"):
+        return "Invalid file type"
+
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+    try:
+        content = await file.read()
+        avatar_repo.save_avatar(user_id, content)
+        return {"detail": f"Avatar uploaded for user {user_id}"}
+    except Exception as e:
+        return {"detail": f"{e}"}
+
+
+@app.post("/v2/users/{user_id}/avatar")
+async def update_profile_picture(
+    user_id: str,
+    token: str,
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...),
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    result = token_repo.use_token(token, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+
+    if not file.content_type.startswith("image/"):
+        return "Invalid file type"
+
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+
+    avatar_path = AVATAR_DIR / f"{user_id}.png"
+    if not avatar_path.exists():
+        response.status_code = 404
+        return {"detail": "Avatar not found"}
+    try:
+        content = await file.read()
+        avatar_repo.save_avatar(user_id, content)
+        return {"detail": f"Avatar updated for user {user_id}"}
+    except Exception as e:
+        return {"detail": f"{e}"}
+
+
+@app.delete("/v2/users/{user_id}/avatar")
+async def delete_profile_picture(
+    user_id: str,
+    token: TokenInput,
+    request: Request,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    result = token_repo.use_token(token.jwt, request.client.host, True)
+    if result is not None:
+        return {"Error occurs"}
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+    deleted = avatar_repo.delete_avatar(user_id)
+    if not deleted:
+        response.status_code = 404
+        return {"detail": "Avatar not found"}
+    return {"detail": f"Avatar deleted for user {user_id}"}

@@ -206,11 +206,11 @@ def test_too_many_ip_calls(token_repo):
     assert second.status_code == 429
 
 
-def test_active_token_allows_request(token_repo, session, created_user):
+def test_inactive_token_allows_request(token_repo, session, created_user):
     # arrange
     store.clear()
     user_id = created_user["id"]
-    jwt_value = f"valid-{uuid4()}"
+    jwt_value = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMzEwMmEzYi1iYjA5LTRlY2YtOGJmZS1mNjA5ZTdiY2ZkZjYiLCJleHAiOjE3NjE4NDY4MTUsInRpZXIiOjF9.yKqJVJFYakTMAuH6Qq3uIEVB_2jX2SQJGLK4QG0OpFBS3xVY-0pbzBLxbjzer-COm5v_fN2K83dbmfzJFOv6Vb6mzWD7WZT3wQYvp2p44JGYO-fSEwCfvSUgYkJfSgW9vFoV9xLj6eFLEewTkTe3LF0GJd4ItfYFuhKj-dgLFVIiL1Fd_bQvbR9IbCClzzswa0W0OHoM0ESY7a_5O5trsgi7iGEojgqlFnev7uignNpbDWClYEkfwBDtAiZHm-uDVFIX6z4cn4ccp5jwzRoAERfks9MNHErSq2Z1OvQ0NjNmMxGeqedWXbLGjchu9zEoyBlQgIE6bwplj_LptBuWGMtuR2sDRi4A4kVzBXc-FTU6IBowRaJbTV7tDVCY_y4nWRzFltJ9CAQJLTiucDIdb5I1Qhp_Dav7RhiBUK5K1BrDGwaCu58iNV2Tb4kk61jK3HE2RjWP3SCj2DBMZQMgY8MRpVxMpPqy-YvsGeCD40dN0d8CkIrj4vQMT17zJovxgcdVuO_7mn9turjaKAJy3gC9hVYwmAPYAyWMpsdrysb9InNM-_GPGwO1dLoGL1_gEzgFcjaSdE3rmrHJz124FjXSMe6mgOfkqugQ9MzrQNGbbhs_MV1cbwF5fOmeT4UkEBX29Kgj-tVSrkV1Eybam98q-rH856p4orNB1vST7ns"
     ip = "1.2.3.4"
 
     session.execute(
@@ -232,7 +232,7 @@ def test_active_token_allows_request(token_repo, session, created_user):
     result = token_repo.use_token(jwt_value, ip, False)
 
     # assert
-    assert result is None
+    assert result.status_code == 401
 
 
 def test_use_inactive_token(token_repo, session, created_user):
