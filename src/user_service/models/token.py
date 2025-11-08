@@ -98,7 +98,6 @@ class TokenRepository:
     # Apply rate-limiting based on user tier if the user is validated
     def use_token(self, token: str, ip_address: str, authenticated_required: bool):
         try:
-
             token_query = select(Token).where(Token.jwt == token, Token.active == 1)
             token_result = self.session.execute(token_query).scalar_one_or_none()
             if token_result is None:
