@@ -73,9 +73,7 @@ class UserRepository:
                 tier=tier,
             )
 
-        except (
-            IntegrityError
-        ) as e:  # since api will catch this, also import it at top of page
+        except IntegrityError:  # since api will catch this, also import it at top of page
             self.session.rollback()
             ui.notify(
                 f"User with name: '{name}' or email: '{email}' already exists. Please try again."
