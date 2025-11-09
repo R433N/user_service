@@ -78,7 +78,7 @@ class UserRepository:
         ) as e:  # since api will catch this, also import it at top of page
             self.session.rollback()
             ui.notify(
-                f"User with name: '{name}' or email: '{email}' already exists. Please try again.: {e}"
+                f"User with name: '{name}' or email: '{email}' already exists. Please try again."
             )
             raise ValueError("Duplicate username or email.")
 
