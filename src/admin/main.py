@@ -158,3 +158,39 @@ async def user_index_2(
         email = ui.input(label="Email")
         password = ui.input(label="Password", password=True)
         ui.button("Log in", on_click=log_in, icon="login")
+
+
+@ui.page("/reset_password")
+async def user_index_3(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def reset_password():
+        try:
+            user = user_repo.get_by_email(email.value)
+            if not user:
+                ui.notify("User not found")
+                return
+            result = user_repo.update_password()
+            if not result:
+                ui.notify("Updating is failed")
+                return
+            ui.notify("Password is reseted")
+            current_password.value = ""
+            new_password.value = ""
+            confirm_password.value = ""
+        except Exception as e:
+            return {f"Error: {e}"}
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Reset Password").classes("text-xl font-bold")
+
+        email = ui.input(label="Email")
+        password = ui.input(label="Password", password=True)
+
+        current_password = ui.input("Current Password", password=True)
+
+        new_password = ui.input("New Password", password=True)
+        confirm_password = ui.input("Confirm New Password", password=True)
+
+        ui.button("Reset Password", on_click=reset_password, icon="lock_reset")
+        ui.link("Back to login", "/login").classes("text-sm")
