@@ -16,7 +16,7 @@ from .models.user import (
 from .models.avatar import get_avatar_repository, AVATAR_DIR, AvatarRespository
 from .models.token import get_token_repository, TokenRepository
 from fastapi import UploadFile, File
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from src.event_service.event_routes import router as events_router
 
 from .models.friendships import (
@@ -69,6 +69,21 @@ class TokenInput(BaseModel):
 
 # --------------------------------------
 #           Original endpoints
+
+
+@app.get("/user")
+async def index_v2(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    # user_repo.test()
+    temp = """
+    <HTML>
+    <body>
+    <h1> hi</h1>
+    </body>
+    </HTML>
+    """
+    return HTMLResponse(temp, status_code=200)
 
 
 @app.post("/users/", status_code=201)
@@ -667,6 +682,8 @@ async def get_avatar(id: str):
 
 
 ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+# ui.run_with(app, mount_path="/user", favicon="👤", title="User Main")
+# ui.run_with(app, mount_path="/logIn", favicon="👤", title="Log In")
 
 
 @app.get("/v2/users/{user_id}/avatar")

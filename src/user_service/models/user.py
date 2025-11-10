@@ -115,6 +115,13 @@ class UserRepository:
         result = self.session.execute(user_query).scalar_one_or_none()
         return result
 
+    async def get_by_email(self, email: EmailStr) -> User:
+        """Get user by email, edited to use db to have faster lookup to find just the email
+        added user index with alembic"""
+        user_query = select(User).where(User.email == email)
+        result = self.session.execute(user_query).scalar_one_or_none()
+        return result
+
     # As the instruction mentions, the system has to find a user by their id, not their name
     async def get_by_user_id(self, id: uuid) -> User:
         """Get user by name"""
@@ -194,6 +201,15 @@ class UserRepository:
             return None
         else:
             return result.id
+
+    async def log_in(self, email: EmailStr, password: str):
+        user = await self.get_by_email(email)
+        if not user:
+            return False
+        is_password_valid = Password.verify_password(password, user.password)
+        if is_password_valid is False:
+            return False
+        return True
 
 
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:

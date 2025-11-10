@@ -6,7 +6,10 @@ from dotenv import load_dotenv
 from user_service.models.user import UserRepository, UserOut, get_user_repository
 from user_service.models.token import get_token_repository, TokenRepository
 
+from fastapi import APIRouter
+
 logger = logging.getLogger("uvicorn.error")
+router = APIRouter()
 
 
 @ui.refreshable
@@ -61,6 +64,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
                 ui.notify(f"Deleted user '{user['id']}'")
+                user_list.refresh()
             else:
                 ui.notify(f"Unable to delete user `{user['id']}'")
             # have to refresh to see updates???
@@ -131,3 +135,26 @@ async def index(
             password = ui.input(label="Password", password=True)
             ui.button(on_click=create, icon="add")
         await user_list(user_repo, token_repo)
+
+
+@ui.page("/login")
+async def user_index_2(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def log_in() -> None:
+        try:
+            if not email.value or not password.value:
+                ui.notify("Empty email or password")
+                return
+            result = await user_repo.log_in(email=email.value, password=password.value)
+            if result == False:
+                ui.notify("Invalid password")
+                return
+            ui.notify("signed in")
+        except Exception as e:
+            ui.notify(f"Login failed: {e}")
+
+    with ui.column().classes("mx-auto"):
+        email = ui.input(label="Email")
+        password = ui.input(label="Password", password=True)
+        ui.button("Log in", on_click=log_in, icon="login")
