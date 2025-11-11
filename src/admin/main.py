@@ -138,9 +138,10 @@ async def index(
 
 
 @ui.page("/")
-async def user_index_2(
+async def log_in_default(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
+
     async def log_in() -> None:
         try:
             if not email.value or not password.value:
@@ -158,9 +159,41 @@ async def user_index_2(
         email = ui.input(label="Email")
         password = ui.input(label="Password", password=True)
         ui.button("Log in", on_click=log_in, icon="login")
+        ui.button(
+            "Create Account",
+            on_click=lambda: ui.navigate.to("/create_account"),
+            icon="create",
+        )
 
 
-# @ui.page("/reset_password")
+@ui.page("/create_account")
+async def create_user_index(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+
+    async def create() -> None:
+        await user_repo.create(
+            name=name.value,
+            email=email.value,
+            password=password.value,
+        )
+        name.value = ""
+        email.value = ""
+        password.value = ""
+        user_list.refresh()
+
+    with ui.column().classes("mx-auto"):
+        ui.label("Create Account")
+
+        with ui.row().classes("w-full items-center px-4"):
+            name = ui.input(label="Name")
+            email = ui.input(label="Email")
+            password = ui.input(label="Password", password=True)
+            ui.button(on_click=create, icon="add")
+            ui.link("Back to login", "/").classes("text-sm")
+
+
+# @ui.page("/forget_password")
 # async def user_index_3(
 #     user_repo: UserRepository = Depends(get_user_repository),
 # ):
