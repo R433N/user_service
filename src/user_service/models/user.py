@@ -185,6 +185,23 @@ class UserRepository:
         self.session.commit()
         return result.rowcount > 0
 
+    async def update_password_by_email(
+        self, email: EmailStr, new_password: str
+    ) -> bool:
+        # email = str(email)
+        hashed = Password.get_password_hash(new_password)
+        user_query = select(User).where(User.email == email.value)
+        result = self.session.execute(user_query).scalar_one_or_none()
+        if not result:
+            return False
+
+        stmt = update(User).where(User.email == email).values(password=hashed)
+        res = self.session.execute(stmt)
+        self.session.commit()
+        if res.rowcount > 0:
+            return True
+        return False
+
     async def verify_password(self, user, password: str) -> bool:
         """Verify that a plain password matches the stored hashed password."""
         try:

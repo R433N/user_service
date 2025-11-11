@@ -36,15 +36,6 @@ app = FastAPI()
 rate_limit = 10
 
 
-def require_token(authorization: str = Header(None)):
-    """THis used the fastapi import header, basiucally it checks
-    if there is a token for the authenticated user endpoints that i Created
-    In V2 -Jake"""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise Exception("Unauthorized: missing token")
-    return authorization.replace("Bearer ", "").strip()
-
-
 class AuthenticationInput(BaseModel):
     name: str
     password: str
@@ -71,19 +62,7 @@ class TokenInput(BaseModel):
 #           Original endpoints
 
 
-@app.get("/user")
-async def index_v2(
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    # user_repo.test()
-    temp = """
-    <HTML>
-    <body>
-    <h1> hi</h1>
-    </body>
-    </HTML>
-    """
-    return HTMLResponse(temp, status_code=200)
+ui.run_with(app, mount_path="/", favicon="👤", title="login")
 
 
 @app.post("/users/", status_code=201)
@@ -679,11 +658,6 @@ async def get_avatar(id: str):
     if not avatar_path.exists():
         return {"detail": "Avatar not found"}
     return FileResponse(avatar_path, media_type="image/png")
-
-
-ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
-# ui.run_with(app, mount_path="/user", favicon="👤", title="User Main")
-# ui.run_with(app, mount_path="/logIn", favicon="👤", title="Log In")
 
 
 @app.get("/v2/users/{user_id}/avatar")
