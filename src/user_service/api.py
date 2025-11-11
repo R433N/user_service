@@ -780,3 +780,91 @@ async def delete_profile_picture(
         response.status_code = 404
         return {"detail": "Avatar not found"}
     return {"detail": f"Avatar deleted for user {user_id}"}
+
+
+
+active_sessions = {}
+
+@app.post("/v2/users/{user_id}/start-timer")
+async def start_timer(
+    user_id: str,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    #starting a study timenr and logging start time
+
+    # check if the user exts by getting by id
+    # if it doesnt exist return error message
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": f"User with ID {user_id} not found"}
+
+    # if the user is in the active sessions thing, then that means timer is created and dont create a new one
+    if user_id in active_sessions:
+        response.status_code = 400
+        return {"detail": f"Timer already running for user {user.name}"}
+
+    # run the session and recored the start time
+    active_sessions[user_id] = datetime.now()
+    return {"detail": f"Started timer for user {user.name}"}
+
+
+@app.post("/v2/users/{user_id}/stop-timer")
+async def stop_timer(
+    user_id: str,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    # this function will stop the time, and increment the total_minutes
+
+    # check if the user ecists
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": f"User with ID {user_id} not found"}
+
+    # check if the user has a timer active in our active_sessions
+    if user_id not in active_sessions:
+        response.status_code = 400
+        return {"detail": f"No active timer found for user {user.name}"}
+
+    # actually calculate the time, by getting time - the time it first started in start_timer
+    # create a variable that I can subtract from, by grabbing the start time
+    start_time = active_sessions.pop(user_id)
+    elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
+
+    #maybe have a check since it is in minutes, so lets have minnimum one minute of data
+    if elapsed_minutes <= 0:
+        response.status_code = 400
+        return {"detail": "Timer too short, must run for at least one minute"}
+
+    # update the user by calling our increment minutes function
+    updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
+
+    return {
+        "detail": f"Stopped timer for {user.name}. Added {elapsed_minutes} minutes.",
+        "total_minutes": updated_user.total_minutes,
+    }
+
+
+@app.get("/v2/leaderboard")
+async def get_leaderboard(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    #this function will return a leaderboard in descending order
+
+    users = user_repo.get_leaderboard()  
+
+    leaderboard = [
+        {
+            # give themn a rank so I can create colours later in our website
+            "rank": idx + 1,
+            "name": user.name,
+            "email": user.email,
+            "total_minutes": user.total_minutes,
+        }
+        for idx, user in enumerate(users)
+    ]
+
+    return {"leaderboard": leaderboard}
