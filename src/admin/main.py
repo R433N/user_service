@@ -164,6 +164,11 @@ async def log_in_default(
             on_click=lambda: ui.navigate.to("/create_account"),
             icon="create",
         )
+        ui.button(
+            "Forget Password",
+            on_click=lambda: ui.navigate.to("/forget_password"),
+            icon="lock_reset",
+        )
 
 
 @ui.page("/create_account")
@@ -193,38 +198,38 @@ async def create_user_index(
             ui.link("Back to login", "/").classes("text-sm")
 
 
-# @ui.page("/forget_password")
-# async def user_index_3(
-#     user_repo: UserRepository = Depends(get_user_repository),
-# ):
-#     async def reset_password():
-#         try:
-#             user = await user_repo.get_by_email(email.value)
-#             if not user:
-#                 ui.notify("User not found")
-#                 return
-#             result = await user_repo.update_password_by_email(email, new_password.value)
-#             if not result:
-#                 ui.notify("Updating is failed")
-#                 return
-#             ui.notify("Password is reseted")
-#             security_question.value = ""
-#             new_password.value = ""
-#             confirm_password.value = ""
-#             ui.notify(f"current password is: {result["password"]}")
-#         except Exception as e:
-#             ui.notify(f"Error: {e}")
-#             return  # {f"Error: {e}"}
+@ui.page("/forget_password")
+async def forget_password_index(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def reset_password():
+        try:
+            user = await user_repo.get_by_email(email.value)
+            if not user:
+                ui.notify("User not found")
+                return
+            result = await user_repo.update_password_by_email(email, new_password.value)
+            if not result:
+                ui.notify("Updating is failed")
+                return
+            ui.notify("Password is reseted")
+            security_question.value = ""
+            new_password.value = ""
+            confirm_password.value = ""
+            ui.notify(f"current password is: {result["password"]}")
+        except Exception as e:
+            ui.notify(f"Error: {e}")
+            return  # {f"Error: {e}"}
 
-#     with ui.card().classes("mx-auto"):
-#         ui.label("Reset Password").classes("text-xl font-bold")
+    with ui.card().classes("mx-auto"):
+        ui.label("Reset Password").classes("text-xl font-bold")
 
-#         email = ui.input(label="Email")
+        email = ui.input(label="Email")
 
-#         security_question = ui.input("", password=True)
+        security_question = ui.input("Security Question", password=True)
 
-#         new_password = ui.input("New Password", password=True)
-#         confirm_password = ui.input("Confirm New Password", password=True)
+        new_password = ui.input("New Password", password=True)
+        confirm_password = ui.input("Confirm New Password", password=True)
 
-#         ui.button("Reset Password", on_click=reset_password, icon="lock_reset")
-#         ui.link("Back to login", "/login").classes("text-sm")
+        ui.button("Reset Password", on_click=reset_password, icon="lock_reset")
+        ui.link("Back to login", "/login").classes("text-sm")
