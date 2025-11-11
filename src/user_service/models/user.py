@@ -8,6 +8,7 @@ import re
 from nicegui import ui
 
 from sqlalchemy.exc import IntegrityError
+import sqlalchemy as sa
 
 import uuid
 
@@ -35,7 +36,7 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
-    total_minutes = Column(Integer, nullable=False, default=0)
+    total_minutes = Column(Integer, nullable=False, server_default=sa.text("0"), default=0)
 
 
 
