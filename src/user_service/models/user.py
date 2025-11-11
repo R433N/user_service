@@ -8,6 +8,7 @@ import re
 from nicegui import ui
 
 from sqlalchemy.exc import IntegrityError
+import sqlalchemy as sa
 
 import uuid
 
@@ -35,6 +36,8 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
+    total_minutes = Column(Integer, nullable=False, server_default=sa.text("0"), default=0)
+
 
 
 class UserRepository:
@@ -73,12 +76,10 @@ class UserRepository:
                 tier=tier,
             )
 
-        except (
-            IntegrityError
-        ) as e:  # since api will catch this, also import it at top of page
+        except IntegrityError:  # since api will catch this, also import it at top of page
             self.session.rollback()
             ui.notify(
-                f"User with name: '{name}' or email: '{email}' already exists. Please try again.: {e}"
+                f"User with name: '{name}' or email: '{email}' already exists. Please try again."
             )
             raise ValueError("Duplicate username or email.")
 
@@ -218,6 +219,29 @@ class UserRepository:
             return None
         else:
             return result.id
+        
+    def increment_minutes(self, user_id: str, minutes: int):
+        # this is the fuvntion for increasing minutes that i use in Start timer and End Timter
+        # It then gets used in leaderboards
+        # this gets an error if I make it async
+        stmt = (
+            update(User)
+            .where(User.id == user_id)
+            .values(total_minutes=User.total_minutes + minutes)
+            .returning(User)
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result.scalar_one()
+
+
+    def get_leaderboard(self):
+        #creates a leaderboard endpoint, that has it ranked in descdeing mintues
+        # use desc
+        # wont work if its async
+        stmt = select(User).order_by(User.total_minutes.desc())
+        result = self.session.execute(stmt)
+        return result.scalars().all()
 
     async def log_in(self, email: EmailStr, password: str):
         user = await self.get_by_email(email)
