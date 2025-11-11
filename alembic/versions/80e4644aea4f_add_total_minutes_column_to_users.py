@@ -22,7 +22,7 @@ def upgrade() -> None:
     """Upgrade schema."""
     op.add_column(
         'users',
-        sa.Column('total_minutes', sa.Integer(), nullable=False, server_default="0")
+        sa.Column('total_minutes', sa.Integer(), nullable=False, server_default=sa.text("0"))
     )
     
 
