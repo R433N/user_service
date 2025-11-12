@@ -1,15 +1,32 @@
-from fastapi import Depends
+from fastapi import Depends, Request
+
+# import requests
 from nicegui import ui
 import logging
 import os
+import httpx
 from dotenv import load_dotenv
 from user_service.models.user import UserRepository, UserOut, get_user_repository
 from user_service.models.token import get_token_repository, TokenRepository
 
-from fastapi import APIRouter
 
 logger = logging.getLogger("uvicorn.error")
-router = APIRouter()
+
+BASE_URL = "http://127.0.0.1:8000"
+
+
+# def get_posts():
+#     BASE_URL = "http://127.0.0.1:8000/v2/users"  # 실제 API 경로로 변경
+#     try:
+#         response = requests.get(BASE_URL)
+#         if response.status_code == 200:
+#             return response.json()
+#         else:
+#             print("Error:", response.status_code)
+#             return None
+#     except Exception as e:
+#         print("Error:", e)
+#         return None
 
 
 @ui.refreshable
@@ -165,7 +182,7 @@ async def log_in_default(
         )
         ui.button(
             "Forget Password",
-            on_click=lambda: ui.navigate.to("/forget_password"),
+            on_click=lambda: ui.navigate.to("/verify_email"),
             icon="lock_reset",
         )
 
@@ -174,7 +191,6 @@ async def log_in_default(
 async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-
     async def create() -> None:
         await user_repo.create(
             name=name.value,
@@ -197,6 +213,34 @@ async def create_user_index(
             ui.link("Back to login", "/").classes("text-sm")
 
 
+@ui.page("/verify_email")
+async def verify_email_index(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def verify_email():
+        try:
+            if not email.value:
+                ui.notify("Empty email")
+                return
+            user = await user_repo.get_by_email(email.value)
+            if not user:
+                ui.notify("User not found")
+                return
+            ui.navigate.to("/forget_password")
+
+        except Exception as e:
+            ui.notify(e)
+            return
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Reset Password").classes("text-xl font-bold")
+
+        email = ui.input(label="Email")
+
+        ui.button("Reset Password", on_click=verify_email, icon="lock_reset")
+        ui.link("Back to login", "/login").classes("text-sm")
+
+
 @ui.page("/forget_password")
 async def forget_password_index(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -207,15 +251,26 @@ async def forget_password_index(
             if not user:
                 ui.notify("User not found")
                 return
-            result = await user_repo.update_password_by_email(email, new_password.value)
-            if not result:
-                ui.notify("Updating is failed")
-                return
-            ui.notify("Password is reseted")
-            security_question.value = ""
-            new_password.value = ""
-            confirm_password.value = ""
-            ui.notify(f"current password is: {result["password"]}")
+
+            user_id = str(user.id)
+            payload = {
+                "token": {"jwt": ""},
+                "update_in": {
+                    "name": user.name,
+                    "email": email.value,
+                    "tier": user.tier,
+                    "password": "",
+                    "new_password": new_password.value,
+                },
+            }
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.put(f"/v2/users/{user_id}", json=payload)
+
+            if resp.is_success:
+                ui.notify("Success")
+            else:
+                ui.notify("Fail")
+
         except Exception as e:
             ui.notify(f"Error: {e}")
             return  # {f"Error: {e}"}

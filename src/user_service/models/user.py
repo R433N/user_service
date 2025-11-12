@@ -5,6 +5,7 @@ from shared.database import get_db
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
+from enum import IntEnum
 from nicegui import ui
 
 from sqlalchemy.exc import IntegrityError
@@ -36,8 +37,24 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
-    total_minutes = Column(Integer, nullable=False, server_default=sa.text("0"), default=0)
+    total_minutes = Column(
+        Integer, nullable=False, server_default=sa.text("0"), default=0
+    )
+    security_question = Column(Integer, nullable=False)
+    security_answer = Column(String, nullable=False)
 
+
+class SecurityQuestion(IntEnum):
+    VACATION_PLACE = 1
+    GROW_UP_CITY = 2
+    BEST_FRIEND = 3
+
+
+QUESTION_TEXT = {
+    SecurityQuestion.VACATION_PLACE: "Where is your favorite vacation place?",
+    SecurityQuestion.GROW_UP_CITY: "What city did you grow up in?",
+    SecurityQuestion.BEST_FRIEND: "What is your best friend's name?",
+}
 
 
 class UserRepository:
@@ -76,7 +93,9 @@ class UserRepository:
                 tier=tier,
             )
 
-        except IntegrityError:  # since api will catch this, also import it at top of page
+        except (
+            IntegrityError
+        ):  # since api will catch this, also import it at top of page
             self.session.rollback()
             ui.notify(
                 f"User with name: '{name}' or email: '{email}' already exists. Please try again."
@@ -219,7 +238,7 @@ class UserRepository:
             return None
         else:
             return result.id
-        
+
     def increment_minutes(self, user_id: str, minutes: int):
         # this is the fuvntion for increasing minutes that i use in Start timer and End Timter
         # It then gets used in leaderboards
@@ -234,9 +253,8 @@ class UserRepository:
         self.session.commit()
         return result.scalar_one()
 
-
     def get_leaderboard(self):
-        #creates a leaderboard endpoint, that has it ranked in descdeing mintues
+        # creates a leaderboard endpoint, that has it ranked in descdeing mintues
         # use desc
         # wont work if its async
         stmt = select(User).order_by(User.total_minutes.desc())

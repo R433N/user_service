@@ -223,15 +223,12 @@ async def update_user_v2(
     user_id: str,
     response: Response,
     token: TokenInput,
-    # updates: dict,
     request: Request,
     update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # private_key = token_repo.get_private_key()
-    # claims = jwt.decode(token, private_key)
-    # if claims.validate() is None:
+
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
@@ -773,8 +770,8 @@ async def delete_profile_picture(
     return {"detail": f"Avatar deleted for user {user_id}"}
 
 
-
 active_sessions = {}
+
 
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
@@ -782,7 +779,7 @@ async def start_timer(
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    #starting a study timenr and logging start time
+    # starting a study timenr and logging start time
 
     # check if the user exts by getting by id
     # if it doesnt exist return error message
@@ -825,7 +822,7 @@ async def stop_timer(
     start_time = active_sessions.pop(user_id)
     elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
 
-    #maybe have a check since it is in minutes, so lets have minnimum one minute of data
+    # maybe have a check since it is in minutes, so lets have minnimum one minute of data
     if elapsed_minutes <= 0:
         response.status_code = 400
         return {"detail": "Timer too short, must run for at least one minute"}
@@ -843,9 +840,9 @@ async def stop_timer(
 async def get_leaderboard(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    #this function will return a leaderboard in descending order
+    # this function will return a leaderboard in descending order
 
-    users = user_repo.get_leaderboard()  
+    users = user_repo.get_leaderboard()
 
     leaderboard = [
         {
