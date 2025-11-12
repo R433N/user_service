@@ -141,7 +141,6 @@ async def index(
 async def log_in_default(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-
     async def log_in() -> None:
         try:
             if not email.value or not password.value:
