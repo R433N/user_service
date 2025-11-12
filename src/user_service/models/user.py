@@ -131,6 +131,11 @@ class UserRepository:
         result = self.session.execute(stmt).scalar_one_or_none()
         return SecurityQuestion(result)
 
+    async def verify_security_question(self, email: EmailStr, answer: str) -> bool:
+        stmt = select(User.security_answer).where(User.email == email)
+        result = Password.verify_password(answer, stmt)
+        return result
+
     async def get_user_id(self, name: str) -> UUID:
         stmt = select(User).where(User.name == name)
         result = self.session.execute(stmt).scalar_one_or_none()
