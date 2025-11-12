@@ -136,8 +136,11 @@ class UserRepository:
 
     async def verify_security_answer(self, id: uuid, answer: str) -> bool:
         stmt = select(User.security_answer).where(User.id == id)
-        result = Password.verify_password(answer, stmt)
-        return result
+        result = self.session.execute(stmt).scalar_one_or_none()
+        answer_result = Password.verify_password(answer, result)
+        if not answer_result:
+            return False
+        return True
 
     async def get_user_id(self, name: str) -> UUID:
         stmt = select(User).where(User.name == name)

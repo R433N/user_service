@@ -320,6 +320,7 @@ async def forget_password_index(
             ui.notify(f"Error: {e}")
             return  # {f"Error: {e}"}
 
+    # initial_email = request.query_params.get("email", "")
     with ui.card().classes("mx-auto"):
         ui.label("Reset Password").classes("text-xl font-bold")
         email = ui.input(label="Email")
