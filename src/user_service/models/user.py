@@ -113,6 +113,19 @@ class UserRepository:
         self.session.commit()
         return result
 
+    async def save_security_qeustion(
+        self, email: EmailStr, question: int, answer: str
+    ) -> bool:
+        hashed_answer = Password.get_password_hash(answer)
+        stmt = (
+            update(User)
+            .where(User.email == email)
+            .values(security_question=int(question), security_answer=hashed_answer)
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result.rowcount > 0
+
     async def get_user_id(self, name: str) -> UUID:
         stmt = select(User).where(User.name == name)
         result = self.session.execute(stmt).scalar_one_or_none()
