@@ -93,14 +93,14 @@ class UserRepository:
                 tier=tier,
             )
 
-        except (
-            IntegrityError
-        ):  # since api will catch this, also import it at top of page
-            self.session.rollback()
-            ui.notify(
-                f"User with name: '{name}' or email: '{email}' already exists. Please try again."
-            )
-            raise ValueError("Duplicate username or email.")
+        # except (
+        #     IntegrityError
+        # ):  # since api will catch this, also import it at top of page
+        #     self.session.rollback()
+        #     ui.notify(
+        #         f"User with name: '{name}' or email: '{email}' already exists. Please try again."
+        #     )
+        #     raise ValueError("Duplicate username or email.")
 
         except Exception as e:
             self.session.rollback()
@@ -114,25 +114,25 @@ class UserRepository:
         return result
 
     async def save_security_qeustion(
-        self, email: EmailStr, question: int, answer: str
+        self, id: uuid, question: int, answer: str
     ) -> bool:
         hashed_answer = Password.get_password_hash(answer)
         stmt = (
             update(User)
-            .where(User.email == email)
-            .values(security_question=int(question), security_answer=hashed_answer)
+            .where(User.id == id)
+            .values(security_question=question, security_answer=hashed_answer)
         )
         result = self.session.execute(stmt)
         self.session.commit()
         return result.rowcount > 0
 
-    async def get_security_question(self, email: EmailStr) -> SecurityQuestion:
-        stmt = select(User.security_answer).where(User.email == email)
+    async def get_security_question(self, id: uuid) -> SecurityQuestion:
+        stmt = select(User.security_answer).where(User.id == id)
         result = self.session.execute(stmt).scalar_one_or_none()
         return SecurityQuestion(result)
 
-    async def verify_security_question(self, email: EmailStr, answer: str) -> bool:
-        stmt = select(User.security_answer).where(User.email == email)
+    async def verify_security_answer(self, id: uuid, answer: str) -> bool:
+        stmt = select(User.security_answer).where(User.id == id)
         result = Password.verify_password(answer, stmt)
         return result
 

@@ -3,30 +3,23 @@ from fastapi import Depends, Request
 # import requests
 from nicegui import ui
 import logging
+import random
 import os
 import httpx
 from dotenv import load_dotenv
-from user_service.models.user import UserRepository, UserOut, get_user_repository
+from user_service.models.user import (
+    UserRepository,
+    UserOut,
+    get_user_repository,
+    SecurityQuestion,
+    QUESTION_TEXT,
+)
 from user_service.models.token import get_token_repository, TokenRepository
 
 
 logger = logging.getLogger("uvicorn.error")
 
 BASE_URL = "http://127.0.0.1:8000"
-
-
-# def get_posts():
-#     BASE_URL = "http://127.0.0.1:8000/v2/users"  # 실제 API 경로로 변경
-#     try:
-#         response = requests.get(BASE_URL)
-#         if response.status_code == 200:
-#             return response.json()
-#         else:
-#             print("Error:", response.status_code)
-#             return None
-#     except Exception as e:
-#         print("Error:", e)
-#         return None
 
 
 @ui.refreshable
@@ -187,16 +180,44 @@ async def log_in_default(
         )
 
 
+OPTIONS = {q.value: QUESTION_TEXT[q] for q in SecurityQuestion}
+
+
 @ui.page("/create_account")
 async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     async def create() -> None:
-        await user_repo.create(
+        user = await user_repo.create(
             name=name.value,
             email=email.value,
             password=password.value,
         )
+
+        chosen = [sel1.value, sel2.value, sel3.value]
+        if None in chosen or len(set(chosen)) != 3:
+            ui.notify("Choose three different security questions.")
+            return
+        if not ans1.value or not ans2.value or not ans3.value:
+            ui.notify("Answer all three questions.")
+            return
+
+        idx = random.choice([0, 1, 2])
+        picked_q = int(chosen[idx])
+        picked_a = [ans1.value, ans2.value, ans3.value][idx]
+
+        ok = await user_repo.save_security_qeustion(user.id, picked_q, picked_a)
+        if not ok:
+            ui.notify("Failed to save security question.")
+            return
+
+        name.value = email.value = password.value = ""
+        for w in (sel1, sel2, sel3):
+            w.set_value(None)
+        for w in (ans1, ans2, ans3):
+            w.value = ""
+        ui.notify("Account created")
+
         name.value = ""
         email.value = ""
         password.value = ""
@@ -209,6 +230,21 @@ async def create_user_index(
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
+
+            ui.separator()
+            ui.label("Security Questions (choose & answer all 3)").classes(
+                "font-semibold"
+            )
+        with ui.row().classes("items-center gap-3"):
+            sel1 = ui.select(OPTIONS, label="Question 1").classes("w-1/2")
+            ans1 = ui.input("Answer 1", password=True).classes("w-1/2")
+        with ui.row().classes("items-center gap-3"):
+            sel2 = ui.select(OPTIONS, label="Question 2").classes("w-1/2")
+            ans2 = ui.input("Answer 2", password=True).classes("w-1/2")
+        with ui.row().classes("items-center gap-3"):
+            sel3 = ui.select(OPTIONS, label="Question 3").classes("w-1/2")
+            ans3 = ui.input("Answer 3", password=True).classes("w-1/2")
+
             ui.button(on_click=create, icon="add")
             ui.link("Back to login", "/").classes("text-sm")
 
@@ -253,6 +289,15 @@ async def forget_password_index(
                 return
 
             user_id = str(user.id)
+            question = await user_repo.get_security_question(user.id)
+            if not question:
+                ui.notify("No security question on file.")
+                return
+
+            ok = await user_repo.verify_security_answer(user.id, security_answer.value)
+            if not ok:
+                ui.notify("Wrong security answer")
+                return
             payload = {
                 "token": {"jwt": ""},
                 "update_in": {
@@ -277,11 +322,8 @@ async def forget_password_index(
 
     with ui.card().classes("mx-auto"):
         ui.label("Reset Password").classes("text-xl font-bold")
-
         email = ui.input(label="Email")
-
-        security_question = ui.input("Security Question", password=True)
-
+        security_answer = ui.input("Security Answer")
         new_password = ui.input("New Password", password=True)
         confirm_password = ui.input("Confirm New Password", password=True)
 
