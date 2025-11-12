@@ -127,9 +127,12 @@ class UserRepository:
         return result.rowcount > 0
 
     async def get_security_question(self, id: uuid) -> SecurityQuestion:
-        stmt = select(User.security_answer).where(User.id == id)
+        stmt = select(User.security_question).where(User.id == id)
         result = self.session.execute(stmt).scalar_one_or_none()
-        return SecurityQuestion(result)
+        if result is None:
+            return {"None"}
+        question_number = SecurityQuestion(result)
+        return question_number
 
     async def verify_security_answer(self, id: uuid, answer: str) -> bool:
         stmt = select(User.security_answer).where(User.id == id)

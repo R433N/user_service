@@ -274,7 +274,7 @@ async def verify_email_index(
         email = ui.input(label="Email")
 
         ui.button("Reset Password", on_click=verify_email, icon="lock_reset")
-        ui.link("Back to login", "/login").classes("text-sm")
+        ui.link("Back to login", "/").classes("text-sm")
 
 
 @ui.page("/forget_password")
@@ -288,7 +288,7 @@ async def forget_password_index(
                 ui.notify("User not found")
                 return
 
-            user_id = str(user.id)
+            # user_id = str(user.id)
             question = await user_repo.get_security_question(user.id)
             if not question:
                 ui.notify("No security question on file.")
@@ -309,7 +309,7 @@ async def forget_password_index(
                 },
             }
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.put(f"/v2/users/{user_id}", json=payload)
+                resp = await client.put(f"/v2/users/{user.id}", json=payload)
 
             if resp.is_success:
                 ui.notify("Success")
@@ -328,4 +328,4 @@ async def forget_password_index(
         confirm_password = ui.input("Confirm New Password", password=True)
 
         ui.button("Reset Password", on_click=reset_password, icon="lock_reset")
-        ui.link("Back to login", "/login").classes("text-sm")
+        ui.link("Back to login", "/").classes("text-sm")
