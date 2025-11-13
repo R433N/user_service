@@ -125,7 +125,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
 
 
 @ui.page("/")
-async def log_in_default(
+async def normal_index(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     async def log_in() -> None:
@@ -138,19 +138,18 @@ async def log_in_default(
             if result == False:
                 ui.notify("Invalid password")
                 return
-            ui.notify("signed in")
             utc_now = datetime.now(timezone.utc)
             expiry_date = utc_now + timedelta(hours=1)
             payload = {
                 "name": user.name,
                 "password": user.password,
-                "expiry": int(expiry_date.timestamp()),
+                "expiry": expiry_date.strftime("%Y-%m-%d %H:%M:%S"),
             }
 
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.put("/v2/authentications/", json=payload)
+                resp = await client.post("/v2/authentications/", json=payload)
             if resp.is_success:
-                ui.notify("Success")
+                ui.notify("signed in")
             else:
                 ui.notify("Fail")
 

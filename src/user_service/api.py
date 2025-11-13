@@ -16,7 +16,7 @@ from .models.user import (
 from .models.avatar import get_avatar_repository, AVATAR_DIR, AvatarRespository
 from .models.token import get_token_repository, TokenRepository
 from fastapi import UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse
 from src.event_service.event_routes import router as events_router
 
 from .models.friendships import (
