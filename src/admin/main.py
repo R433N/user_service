@@ -139,10 +139,12 @@ async def log_in_default(
                 ui.notify("Invalid password")
                 return
             ui.notify("signed in")
+            utc_now = datetime.now(timezone.utc)
+            expiry_date = utc_now + timedelta(hours=1)
             payload = {
                 "name": user.name,
                 "password": user.password,
-                "expiry": datetime.now(timezone.utc) + timedelta(hours=1),
+                "expiry": int(expiry_date.timestamp()),
             }
 
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
