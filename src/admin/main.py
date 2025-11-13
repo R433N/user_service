@@ -194,28 +194,19 @@ async def create_user_index(
             password=password.value,
         )
 
-        chosen = [sel1.value, sel2.value, sel3.value]
-        if None in chosen or len(set(chosen)) != 3:
-            ui.notify("Choose three different security questions.")
-            return
-        if not ans1.value or not ans2.value or not ans3.value:
+        if not first_ans.value or not second_ans.value or not third_ans.value:
             ui.notify("Answer all three questions.")
             return
 
-        idx = random.choice([0, 1, 2])
-        picked_q = int(chosen[idx])
-        picked_a = [ans1.value, ans2.value, ans3.value][idx]
+        chosen_question = random.choice([0, 1, 2])
 
-        ok = await user_repo.save_security_qeustion(user.id, picked_q, picked_a)
-        if not ok:
+        is_question_saved = await user_repo.save_security_qeustion(
+            user.id, chosen_question, "1"
+        )
+        if not is_question_saved:
             ui.notify("Failed to save security question.")
             return
 
-        name.value = email.value = password.value = ""
-        for w in (sel1, sel2, sel3):
-            w.set_value(None)
-        for w in (ans1, ans2, ans3):
-            w.value = ""
         ui.notify("Account created")
 
         name.value = ""
@@ -224,29 +215,29 @@ async def create_user_index(
         user_list.refresh()
 
     with ui.column().classes("mx-auto"):
+        vacation = QUESTION_TEXT[SecurityQuestion.VACATION_PLACE]
+        growup = QUESTION_TEXT[SecurityQuestion.GROW_UP_CITY]
+        friend = QUESTION_TEXT[SecurityQuestion.BEST_FRIEND]
         ui.label("Create Account")
 
         with ui.row().classes("w-full items-center px-4"):
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
+            ui.label("Answer security questions")
 
-            ui.separator()
-            ui.label("Security Questions (choose & answer all 3)").classes(
-                "font-semibold"
-            )
-        with ui.row().classes("items-center gap-3"):
-            sel1 = ui.select(OPTIONS, label="Question 1").classes("w-1/2")
-            ans1 = ui.input("Answer 1", password=True).classes("w-1/2")
-        with ui.row().classes("items-center gap-3"):
-            sel2 = ui.select(OPTIONS, label="Question 2").classes("w-1/2")
-            ans2 = ui.input("Answer 2", password=True).classes("w-1/2")
-        with ui.row().classes("items-center gap-3"):
-            sel3 = ui.select(OPTIONS, label="Question 3").classes("w-1/2")
-            ans3 = ui.input("Answer 3", password=True).classes("w-1/2")
+        with ui.row():
+            ui.label(f"1) {vacation}")
+            first_ans = ui.input("Answer 1", password=True).classes("w-full")
+        with ui.row():
+            ui.label(f"2) {growup}")
+            second_ans = ui.input("Answer 2", password=True).classes("w-full")
+        with ui.row():
+            ui.label(f"3) {friend}")
+            third_ans = ui.input("Answer 3", password=True).classes("w-full")
 
             ui.button(on_click=create, icon="add")
-            ui.link("Back to login", "/").classes("text-sm")
+            ui.link("Back to login", "/")
 
 
 @ui.page("/verify_email")
@@ -288,14 +279,15 @@ async def forget_password_index(
                 ui.notify("User not found")
                 return
 
-            # user_id = str(user.id)
             question = await user_repo.get_security_question(user.id)
             if not question:
                 ui.notify("No security question on file.")
                 return
 
-            ok = await user_repo.verify_security_answer(user.id, security_answer.value)
-            if not ok:
+            is_answer_valide = await user_repo.verify_security_answer(
+                user.id, security_answer.value
+            )
+            if not is_answer_valide:
                 ui.notify("Wrong security answer")
                 return
             payload = {
@@ -320,7 +312,6 @@ async def forget_password_index(
             ui.notify(f"Error: {e}")
             return  # {f"Error: {e}"}
 
-    # initial_email = request.query_params.get("email", "")
     with ui.card().classes("mx-auto"):
         ui.label("Reset Password").classes("text-xl font-bold")
         email = ui.input(label="Email")
