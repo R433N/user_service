@@ -1,3 +1,4 @@
+import uuid
 from fastapi import Depends, Request
 
 # import requests
@@ -11,15 +12,14 @@ from user_service.models.user import (
     UserRepository,
     UserOut,
     get_user_repository,
-    SecurityQuestion,
-    QUESTION_TEXT,
 )
+from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
 
 logger = logging.getLogger("uvicorn.error")
-
 BASE_URL = "http://127.0.0.1:8000"
+verified_user = None
 
 
 @ui.refreshable
@@ -180,9 +180,6 @@ async def log_in_default(
         )
 
 
-OPTIONS = {q.value: QUESTION_TEXT[q] for q in SecurityQuestion}
-
-
 @ui.page("/create_account")
 async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -198,10 +195,12 @@ async def create_user_index(
             ui.notify("Answer all three questions.")
             return
 
-        chosen_question = random.choice([0, 1, 2])
+        linked_question = [first_ans.value, second_ans.value, third_ans.value]
+
+        chosen_question = random.randint(0, 2)
 
         is_question_saved = await user_repo.save_security_qeustion(
-            user.id, chosen_question, "1"
+            user.id, chosen_question, linked_question[chosen_question]
         )
         if not is_question_saved:
             ui.notify("Failed to save security question.")
@@ -215,16 +214,16 @@ async def create_user_index(
         user_list.refresh()
 
     with ui.column().classes("mx-auto"):
-        vacation = QUESTION_TEXT[SecurityQuestion.VACATION_PLACE]
-        growup = QUESTION_TEXT[SecurityQuestion.GROW_UP_CITY]
-        friend = QUESTION_TEXT[SecurityQuestion.BEST_FRIEND]
+        vacation = QUESTION[SecurityQuestion.VACATION_PLACE]
+        growup = QUESTION[SecurityQuestion.GROW_UP_CITY]
+        friend = QUESTION[SecurityQuestion.BEST_FRIEND]
         ui.label("Create Account")
 
         with ui.row().classes("w-full items-center px-4"):
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
-            ui.label("Answer security questions")
+            ui.label("Answer security questions").classes("w-full")
 
         with ui.row():
             ui.label(f"1) {vacation}")
@@ -249,11 +248,11 @@ async def verify_email_index(
             if not email.value:
                 ui.notify("Empty email")
                 return
-            user = await user_repo.get_by_email(email.value)
-            if not user:
+            verified_user = await user_repo.get_by_email(email.value)
+            if not verified_user:
                 ui.notify("User not found")
                 return
-            ui.navigate.to("/forget_password")
+            ui.navigate.to("/forget_password/" + str(verified_user.id))
 
         except Exception as e:
             ui.notify(e)
@@ -268,45 +267,41 @@ async def verify_email_index(
         ui.link("Back to login", "/").classes("text-sm")
 
 
-@ui.page("/forget_password")
+@ui.page("/forget_password/{user_id}")
 async def forget_password_index(
+    user_id: str,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    async def reset_password():
+    user = await user_repo.get_by_user_id(user_id)
+
+    async def reset_password(user):
         try:
-            user = await user_repo.get_by_email(email.value)
-            if not user:
-                ui.notify("User not found")
-                return
+            # is_answer_valide = await user_repo.verify_security_answer(
+            #     user.id, security_answer.value
+            # )
 
-            question = await user_repo.get_security_question(user.id)
-            if not question:
-                ui.notify("No security question on file.")
-                return
-
-            is_answer_valide = await user_repo.verify_security_answer(
-                user.id, security_answer.value
-            )
-            if not is_answer_valide:
+            if str(user.id) != user_id or user.security_answer != security_answer.value:
                 ui.notify("Wrong security answer")
                 return
-            payload = {
-                "token": {"jwt": ""},
-                "update_in": {
-                    "name": user.name,
-                    "email": email.value,
-                    "tier": user.tier,
-                    "password": "",
-                    "new_password": new_password.value,
-                },
-            }
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.put(f"/v2/users/{user.id}", json=payload)
+            ui.notify("Success")
+            return
+            # payload = {
+            #     "token": {"jwt": ""},
+            #     "update_in": {
+            #         "name": verified_user.name,
+            #         "email": verified_user.email,
+            #         "tier": verified_user.tier,
+            #         "password": "",
+            #         "new_password": new_password.value,
+            #     },
+            # }
+            # async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            #     resp = await client.put(f"/v2/users/{verified_user.id}", json=payload)
 
-            if resp.is_success:
-                ui.notify("Success")
-            else:
-                ui.notify("Fail")
+            # if resp.is_success:
+            #     ui.notify("Success")
+            # else:
+            #     ui.notify("Fail")
 
         except Exception as e:
             ui.notify(f"Error: {e}")
@@ -314,10 +309,14 @@ async def forget_password_index(
 
     with ui.card().classes("mx-auto"):
         ui.label("Reset Password").classes("text-xl font-bold")
-        email = ui.input(label="Email")
+        ui.label(QUESTION[SecurityQuestion(user.security_question)])
         security_answer = ui.input("Security Answer")
         new_password = ui.input("New Password", password=True)
         confirm_password = ui.input("Confirm New Password", password=True)
 
-        ui.button("Reset Password", on_click=reset_password, icon="lock_reset")
+        ui.button(
+            "Reset Password",
+            on_click=lambda: reset_password(user),
+            icon="lock_reset",
+        )
         ui.link("Back to login", "/").classes("text-sm")

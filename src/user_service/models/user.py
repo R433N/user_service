@@ -5,8 +5,8 @@ from shared.database import get_db
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
-from enum import IntEnum
 from nicegui import ui
+from user_service.models.enums import SecurityQuestion, QUESTION
 
 from sqlalchemy.exc import IntegrityError
 import sqlalchemy as sa
@@ -42,19 +42,6 @@ class User(Base):
     )
     security_question = Column(Integer, nullable=False)
     security_answer = Column(String, nullable=False)
-
-
-class SecurityQuestion(IntEnum):
-    VACATION_PLACE = 1
-    GROW_UP_CITY = 2
-    BEST_FRIEND = 3
-
-
-QUESTION_TEXT = {
-    SecurityQuestion.VACATION_PLACE: "Where is your favorite vacation place?",
-    SecurityQuestion.GROW_UP_CITY: "What city did you grow up in?",
-    SecurityQuestion.BEST_FRIEND: "What is your best friend's name?",
-}
 
 
 class UserRepository:
@@ -116,11 +103,11 @@ class UserRepository:
     async def save_security_qeustion(
         self, id: uuid, question: int, answer: str
     ) -> bool:
-        hashed_answer = Password.get_password_hash(answer)
+        # hashed_answer = Password.get_password_hash(answer)
         stmt = (
             update(User)
             .where(User.id == id)
-            .values(security_question=question, security_answer=hashed_answer)
+            .values(security_question=question, security_answer=answer)
         )
         result = self.session.execute(stmt)
         self.session.commit()
@@ -135,10 +122,11 @@ class UserRepository:
         return question_number
 
     async def verify_security_answer(self, id: uuid, answer: str) -> bool:
-        stmt = select(User.security_answer).where(User.id == id)
+        stmt = select(User.security_answer).where(
+            User.id == id and User.security_answer == answer
+        )
         result = self.session.execute(stmt).scalar_one_or_none()
-        answer_result = Password.verify_password(answer, result)
-        if not answer_result:
+        if not result:
             return False
         return True
 
@@ -172,7 +160,7 @@ class UserRepository:
         return result
 
     # As the instruction mentions, the system has to find a user by their id, not their name
-    async def get_by_user_id(self, id: uuid) -> User:
+    async def get_by_user_id(self, id: str) -> User:
         """Get user by name"""
         try:
             user = next((u for u in await self.get_all() if str(u.id) == id), None)
