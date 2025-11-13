@@ -62,7 +62,7 @@ class TokenInput(BaseModel):
 #           Original endpoints
 
 
-ui.run_with(app, mount_path="/", favicon="👤", title="login")
+ui.run_with(app, mount_path="/admin", favicon="👤", title="login")
 
 
 @app.post("/users/", status_code=201)
@@ -228,14 +228,14 @@ async def update_user_v2(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-
+    # If use_token is not None, that means either a user does not exits or token does not exits
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
     # Converting TokenInput class to dict class
     updates = update_in.model_dump(exclude={"id", "password", "token"})
-    user_id_uuid = uuid.UUID(user_id)
-    updated_user = await user_repo.update_user(user_id_uuid, updates)
+    # user_id_uuid = uuid.UUID(user_id)
+    updated_user = await user_repo.update_user(user_id, updates)
     if updated_user:
         return {"detail": f"User {user_id} is updated"}
     else:
@@ -243,7 +243,7 @@ async def update_user_v2(
         return {"detail": f"User {user_id} is not found"}
 
 
-# delete user (authenticated)
+# delete user
 @app.delete("/v2/users/{user_id}")
 async def delete_user_v2(
     user_id: str,

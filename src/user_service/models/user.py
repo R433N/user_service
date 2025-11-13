@@ -181,6 +181,7 @@ class UserRepository:
 
         new_password = updates.pop("new_password", None)
         if new_password:
+            # updates["password"] = new_password
             updates["password"] = Password.get_password_hash(new_password)
         # user_id_uuid = uuid.UUID(user_id)
         stmt = (

@@ -4,8 +4,11 @@ from fastapi import Depends, Request
 # import requests
 from nicegui import ui
 import logging
+from zoneinfo import ZoneInfo
+from datetime import datetime, timezone, timedelta
 import random
 import os
+from authlib.jose import jwt
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
@@ -121,6 +124,53 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
     table.set_selection("multiple")
 
 
+@ui.page("/")
+async def log_in_default(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def log_in() -> None:
+        try:
+            user = await user_repo.get_by_email(email.value)
+            if not user.email or not user.password:
+                ui.notify("Empty email or password")
+                return
+            result = await user_repo.log_in(email=email.value, password=password.value)
+            if result == False:
+                ui.notify("Invalid password")
+                return
+            ui.notify("signed in")
+            payload = {
+                "name": user.name,
+                "password": user.password,
+                "expiry": datetime.now(timezone.utc) + timedelta(hours=1),
+            }
+
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.put("/v2/authentications/", json=payload)
+            if resp.is_success:
+                ui.notify("Success")
+            else:
+                ui.notify("Fail")
+
+        except Exception as e:
+            ui.notify(f"Login failed: {e}")
+
+    with ui.column().classes("mx-auto"):
+        email = ui.input(label="Email")
+        password = ui.input(label="Password", password=True)
+        ui.button("Log in", on_click=log_in, icon="login")
+        ui.button(
+            "Create Account",
+            on_click=lambda: ui.navigate.to("/create_account"),
+            icon="create",
+        )
+        ui.button(
+            "Forget Password",
+            on_click=lambda: ui.navigate.to("/verify_email"),
+            icon="lock_reset",
+        )
+
+
 @ui.page("/admin")
 async def index(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -145,39 +195,6 @@ async def index(
             password = ui.input(label="Password", password=True)
             ui.button(on_click=create, icon="add")
         await user_list(user_repo, token_repo)
-
-
-@ui.page("/")
-async def log_in_default(
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    async def log_in() -> None:
-        try:
-            if not email.value or not password.value:
-                ui.notify("Empty email or password")
-                return
-            result = await user_repo.log_in(email=email.value, password=password.value)
-            if result == False:
-                ui.notify("Invalid password")
-                return
-            ui.notify("signed in")
-        except Exception as e:
-            ui.notify(f"Login failed: {e}")
-
-    with ui.column().classes("mx-auto"):
-        email = ui.input(label="Email")
-        password = ui.input(label="Password", password=True)
-        ui.button("Log in", on_click=log_in, icon="login")
-        ui.button(
-            "Create Account",
-            on_click=lambda: ui.navigate.to("/create_account"),
-            icon="create",
-        )
-        ui.button(
-            "Forget Password",
-            on_click=lambda: ui.navigate.to("/verify_email"),
-            icon="lock_reset",
-        )
 
 
 @ui.page("/create_account")
@@ -271,41 +288,57 @@ async def verify_email_index(
 async def forget_password_index(
     user_id: str,
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
     user = await user_repo.get_by_user_id(user_id)
 
     async def reset_password(user):
         try:
-            # is_answer_valide = await user_repo.verify_security_answer(
-            #     user.id, security_answer.value
-            # )
-
             if str(user.id) != user_id or user.security_answer != security_answer.value:
                 ui.notify("Wrong security answer")
                 return
             ui.notify("Success")
-            return
-            # payload = {
-            #     "token": {"jwt": ""},
-            #     "update_in": {
-            #         "name": verified_user.name,
-            #         "email": verified_user.email,
-            #         "tier": verified_user.tier,
-            #         "password": "",
-            #         "new_password": new_password.value,
-            #     },
-            # }
-            # async with httpx.AsyncClient(base_url=BASE_URL) as client:
-            #     resp = await client.put(f"/v2/users/{verified_user.id}", json=payload)
+            private_key = token_repo.get_private_key()
 
-            # if resp.is_success:
-            #     ui.notify("Success")
-            # else:
-            #     ui.notify("Fail")
+            utc_now = datetime.now(timezone.utc)
+            expiry_date = utc_now + timedelta(hours=1)
+
+            if user_id is not None:
+                header = {"alg": "RS256"}
+                payload = {
+                    "sub": str(user_id),
+                    "exp": int(expiry_date.timestamp()),
+                    "tier": int(user.tier),
+                }
+                token = jwt.encode(header, payload, private_key).decode("utf-8")
+                # token_jwt = token.decode("utf-8")
+                # create a new token and deactivate the old one if a user already has one
+                await token_repo.create(user_id, token)
+                # result = {
+                #     "token": {token},
+                # }
+
+            data = {
+                "token": {"jwt": token},
+                "update_in": {
+                    "name": user.name,
+                    "email": user.email,
+                    "tier": user.tier,
+                    "password": user.password,
+                    "new_password": new_password.value,
+                },
+            }
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.put(f"/v2/users/{str(user.id)}", json=data)
+
+            if resp.is_success:
+                ui.notify("Success")
+            else:
+                ui.notify("Fail")
 
         except Exception as e:
             ui.notify(f"Error: {e}")
-            return  # {f"Error: {e}"}
+            return
 
     with ui.card().classes("mx-auto"):
         ui.label("Reset Password").classes("text-xl font-bold")
