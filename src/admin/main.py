@@ -25,6 +25,33 @@ BASE_URL = "http://127.0.0.1:8000"
 verified_user = None
 
 
+async def show_admin_password_dialog():
+    with ui.dialog() as dialog, ui.card():
+        # put a value into the variable
+        ui.label("Admin login").classes("text-lg font-bold")
+        password = ui.input(label="Password", password=True, placeholder="password: ")
+        # use "with" to provide a dialog
+        with ui.row():
+            ui.button("Confirm", on_click=lambda: dialog.submit(password.value))
+            ui.button("Cancel", on_click=lambda: dialog.submit(None))
+    dialog.open()
+    # assign the password to result
+    result = await dialog
+
+    # enable the system to connect to .env file
+    load_dotenv()
+
+    # compares the password an admin inserted with the admin_password from .env file
+    if result is None:
+        ui.notify("Cancel")
+        return False
+    elif result == os.getenv("admin_password"):
+        return True
+    elif result != os.getenv("admin_password"):
+        ui.notify("Your password is incorrect")
+        return False
+
+
 @ui.refreshable
 async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> None:
     user_models = await user_repo.get_all()
@@ -38,32 +65,6 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
 
     # Learned ui code from https://nicegui.io/documentation/dialog
     # This function pops up a UI, which asking an admin_password to confirm
-    async def show_admin_password_dialog():
-        with ui.dialog() as dialog, ui.card():
-            # put a value into the variable
-            password = ui.input(
-                label="Password", password=True, placeholder="password: "
-            )
-            # use "with" to provide a dialog
-            with ui.row():
-                ui.button("Confirm", on_click=lambda: dialog.submit(password.value))
-                ui.button("Cancel", on_click=lambda: dialog.submit(None))
-        dialog.open()
-        # assign the password to result
-        result = await dialog
-
-        # enable the system to connect to .env file
-        load_dotenv()
-
-        # compares the password an admin inserted with the admin_password from .env file
-        if result is None:
-            ui.notify("Cancel")
-            return False
-        elif result == os.getenv("admin_password"):
-            return True
-        elif result != os.getenv("admin_password"):
-            ui.notify("Your password is incorrect")
-            return False
 
     # This function does not delete the user if an admin insert an incorrect admin_password
     async def delete():
@@ -172,11 +173,12 @@ async def normal_index(
         )
 
 
-@ui.page("/authenticated_admin")
+@ui.page("/admin")
 async def index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+
     async def create() -> None:
         await user_repo.create(
             name=name.value.lower(),
@@ -196,6 +198,10 @@ async def index(
             password = ui.input(label="Password", password=True)
             ui.button(on_click=create, icon="add")
         await user_list(user_repo, token_repo)
+
+    # password_validation = await show_admin_password_dialog()
+    # if not password_validation:
+    #     return
 
 
 @ui.page("/create_account")
@@ -352,3 +358,51 @@ async def forget_password_index(
             icon="lock_reset",
         )
         ui.link("Back to login", "/").classes("text-sm")
+
+
+@ui.page("/user_main/{user_id}")
+async def track_timer_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+
+    async def start_timer(user):
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
+            if resp.is_success:
+                ui.notify("Start started")
+            else:
+                ui.notify("Fail")
+        except Exception as e:
+            ui.notify(e)
+
+    async def stop_timer(user):
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
+            if resp.is_success:
+                ui.notify("timer stoped")
+                data = resp.json()
+                added = data.get("elapsed_minutes")
+                total = data.get("total_minutes")
+                msg = f"Timer stopped. Added {added} minutes. Total: {total} minutes."
+                ui.notify(msg)
+            else:
+                ui.notify("Fail")
+        except Exception as e:
+            ui.notify(e)
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Timer").classes("text-xl font-bold")
+        ui.button(
+            "Start Timer",
+            on_click=lambda: start_timer(user),
+            icon="lock_reset",
+        )
+        ui.button(
+            "End Timer",
+            on_click=lambda: stop_timer(user),
+        )

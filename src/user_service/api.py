@@ -62,9 +62,6 @@ class TokenInput(BaseModel):
 #           Original endpoints
 
 
-ui.run_with(app, mount_path="/admin", favicon="👤", title="login")
-
-
 @app.post("/users/", status_code=201)
 async def create_user(
     user: UserSchema,
@@ -856,3 +853,6 @@ async def get_leaderboard(
     ]
 
     return {"leaderboard": leaderboard}
+
+
+ui.run_with(app, mount_path="/", favicon="👤", title="login")
