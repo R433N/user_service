@@ -77,10 +77,10 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
             result = await user_repo.delete(user["id"])
             if result.rowcount > 0:
                 ui.notify(f"Deleted user '{user['id']}'")
-                user_list.refresh()
             else:
                 ui.notify(f"Unable to delete user `{user['id']}'")
             # have to refresh to see updates???
+        user_list.refresh()
 
     button = ui.button(on_click=delete, icon="delete")
     button.disable()
@@ -172,15 +172,15 @@ async def normal_index(
         )
 
 
-@ui.page("/admin")
+@ui.page("/authenticated_admin")
 async def index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     async def create() -> None:
         await user_repo.create(
-            name=name.value,
-            email=email.value,
+            name=name.value.lower(),
+            email=email.value.lower(),
             password=password.value,
         )
         name.value = ""
@@ -204,8 +204,8 @@ async def create_user_index(
 ):
     async def create() -> None:
         user = await user_repo.create(
-            name=name.value,
-            email=email.value,
+            name=name.value.lower(),
+            email=email.value.lower(),
             password=password.value,
         )
 
