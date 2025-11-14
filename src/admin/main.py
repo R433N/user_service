@@ -1,10 +1,6 @@
-import uuid
-from fastapi import Depends, Request
-
-# import requests
+from fastapi import Depends
 from nicegui import ui
 import logging
-from zoneinfo import ZoneInfo
 from datetime import datetime, timezone, timedelta
 import random
 import os
@@ -18,7 +14,6 @@ from user_service.models.user import (
 )
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
-
 
 logger = logging.getLogger("uvicorn.error")
 BASE_URL = "http://127.0.0.1:8000"
@@ -37,10 +32,8 @@ async def show_admin_password_dialog():
     dialog.open()
     # assign the password to result
     result = await dialog
-
     # enable the system to connect to .env file
     load_dotenv()
-
     # compares the password an admin inserted with the admin_password from .env file
     if result is None:
         ui.notify("Cancel")
@@ -151,6 +144,7 @@ async def normal_index(
                 resp = await client.post("/v2/authentications/", json=payload)
             if resp.is_success:
                 ui.notify("signed in")
+                ui.navigate.to(f"/user_main/{user.id}")
             else:
                 ui.notify("Fail")
 
@@ -201,7 +195,7 @@ async def index(
 
     # password_validation = await show_admin_password_dialog()
     # if not password_validation:
-    #     return
+    #    return
 
 
 @ui.page("/create_account")

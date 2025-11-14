@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request, Header, Query
+from fastapi import FastAPI, Depends, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
