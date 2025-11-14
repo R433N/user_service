@@ -298,7 +298,6 @@ async def forget_password_index(
             if str(user.id) != user_id or user.security_answer != security_answer.value:
                 ui.notify("Wrong security answer")
                 return
-            ui.notify("Success")
             private_key = token_repo.get_private_key()
 
             utc_now = datetime.now(timezone.utc)
@@ -312,12 +311,11 @@ async def forget_password_index(
                     "tier": int(user.tier),
                 }
                 token = jwt.encode(header, payload, private_key).decode("utf-8")
-                # token_jwt = token.decode("utf-8")
                 # create a new token and deactivate the old one if a user already has one
                 await token_repo.create(user_id, token)
-                # result = {
-                #     "token": {token},
-                # }
+            if new_password.value != confirm_password.value:
+                ui.notify("new password and confirm password do not match")
+                return
 
             data = {
                 "token": {"jwt": token},
