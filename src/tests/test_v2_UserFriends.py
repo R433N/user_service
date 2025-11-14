@@ -4,6 +4,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from fastapi.testclient import TestClient
 import os
+from authlib.jose import jwt
+from src.user_service.models.token import TokenRepository
+from datetime import datetime, timezone, timedelta
 
 from src.user_service.api import app, get_user_repository, get_friendship_repository
 
@@ -105,6 +108,21 @@ os.environ["DATABASE_PASSWORD"] = "test"
 os.environ["REDIS_URL"] = "redis://localhost:6379/0"
 
 
+def create_token(user_id):
+    final_expiry = datetime.now(timezone.utc) + timedelta(hours=1)
+    header = {"alg": "RS256"}
+    payload = {
+        "sub": str(user_id),
+        "exp": int(final_expiry.timestamp()),
+        "tier": int("1"),
+    }
+    token = jwt.encode(
+        header, payload, TokenRepository.get_private_key(TokenRepository)
+    )
+    jwt_token = token.decode("utf-8")
+    return jwt_token
+
+
 # Test cases
 # Test listing friends when it's empty
 def test_list_friends_empty():
@@ -155,3 +173,79 @@ def test_delete_friend_by_id():
         f"/v2/users/{user_id}/friends/{friend_id}", headers=headers
     )
     assert response.status_code == 422
+
+
+def test_update_friend_request_accept():
+    user_id = str(uuid.uuid4())  # Generate a random user ID
+    other_id = str(
+        uuid.uuid4()
+    )  # Generate a random ID of the user who sent the request
+    jwt_token = create_token(user_id)
+    data = {
+        "token": {"jwt": str(jwt_token)},
+        "body": {"action": "accept"},
+    }  # Action to accept the request
+    # Make PUT request to accept the friend request
+    response = client.put(f"/v2/users/{user_id}/friend-requests/{other_id}", json=data)
+    assert response.status_code == 200
+    # Check for success message
+
+
+# # Test the case where a friend request is rejected
+# def test_update_friend_request_reject():
+#     user_id = str(uuid.uuid4())  # Generate a random user ID
+#     other_id = str(
+#         uuid.uuid4()
+#     )  # Generate a random ID of the user who sent the request
+#     headers = {"Authorization": f"Bearer {user_id}"}
+#     data = {"action": "reject"}  # Action to reject the request
+#     # Make PUT request to reject the friend request
+#     response = client.put(
+#         f"/v2/users/{user_id}/friend-requests/{other_id}", json=data, headers=headers
+#     )
+#     assert response.status_code == 200
+#     # Check for rejection message
+#     assert response.json()["detail"] == "Friend request rejected"
+
+
+# # Test the delete_friend_request endpoint (DELETE)
+# # Test deleting a friend request that exists twice
+# def test_delete_friend_request_1():
+
+#     user_id = str(uuid.uuid4())  # Generate a random user ID
+#     other_id = str(
+#         uuid.uuid4()
+#     )  # Generate a random ID of the user who sent the request
+#     headers = {"Authorization": f"Bearer {user_id}"}
+
+#     # First delete attempt for a user
+#     first_response = client.delete(
+#         f"/v2/users/{user_id}/friend-requests/{other_id}", headers=headers
+#     )
+#     # The first response can be either 200 (if it existed) or 404 (if it didn't)
+#     assert first_response.status_code in (200, 404)
+
+#     # Second delete attempt should fail if the first one succeeded
+#     second_response = client.delete(
+#         f"/v2/users/{user_id}/friend-requests/{other_id}", headers=headers
+#     )
+#     # The second response should be 404 since the request no longer exist
+#     assert second_response.status_code == 404
+#     # Check for "not found" message
+#     assert second_response.json()["detail"] == "Friend request not found"
+
+
+# # Test deleting a friend request that does not exist
+# def test_delete_friend_request_two():
+#     requester_id = str(uuid.uuid4())  # Generate a random requester ID
+#     addressee_id = str(uuid.uuid4())  # Generate a random addressee ID
+#     headers = {"Authorization": f"Bearer {requester_id}"}
+
+#     # Attempt to delete a friend request that doesn't exist
+#     response = client.delete(
+#         f"/v2/users/{requester_id}/friend-requests/{addressee_id}", headers=headers
+#     )
+
+#     # It should return 404 because the request doesn't exist
+#     assert response.status_code == 404
+#     assert response.json()["detail"] == "Friend request not found"
