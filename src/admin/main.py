@@ -1,12 +1,28 @@
-from fastapi import Depends
+import uuid
+from fastapi import Depends, Request
+
+# import requests
 from nicegui import ui
 import logging
+from zoneinfo import ZoneInfo
+from datetime import datetime, timezone, timedelta
+import random
 import os
+from authlib.jose import jwt
+import httpx
 from dotenv import load_dotenv
-from user_service.models.user import UserRepository, UserOut, get_user_repository
+from user_service.models.user import (
+    UserRepository,
+    UserOut,
+    get_user_repository,
+)
+from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
+
 logger = logging.getLogger("uvicorn.error")
+BASE_URL = "http://127.0.0.1:8000"
+verified_user = None
 
 
 @ui.refreshable
@@ -64,6 +80,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
             else:
                 ui.notify(f"Unable to delete user `{user['id']}'")
             # have to refresh to see updates???
+        user_list.refresh()
 
     button = ui.button(on_click=delete, icon="delete")
     button.disable()
@@ -108,14 +125,62 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
 
 
 @ui.page("/")
+async def normal_index(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def log_in() -> None:
+        try:
+            user = await user_repo.get_by_email(email.value)
+            if not user.email or not user.password:
+                ui.notify("Empty email or password")
+                return
+            result = await user_repo.log_in(email=email.value, password=password.value)
+            if result == False:
+                ui.notify("Invalid password")
+                return
+            utc_now = datetime.now(timezone.utc)
+            expiry_date = utc_now + timedelta(hours=1)
+            payload = {
+                "name": user.name,
+                "password": user.password,
+                "expiry": expiry_date.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post("/v2/authentications/", json=payload)
+            if resp.is_success:
+                ui.notify("signed in")
+            else:
+                ui.notify("Fail")
+
+        except Exception as e:
+            ui.notify(f"Login failed: {e}")
+
+    with ui.column().classes("mx-auto"):
+        email = ui.input(label="Email")
+        password = ui.input(label="Password", password=True)
+        ui.button("Log in", on_click=log_in, icon="login")
+        ui.button(
+            "Create Account",
+            on_click=lambda: ui.navigate.to("/create_account"),
+            icon="create",
+        )
+        ui.button(
+            "Forget Password",
+            on_click=lambda: ui.navigate.to("/verify_email"),
+            icon="lock_reset",
+        )
+
+
+@ui.page("/authenticated_admin")
 async def index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     async def create() -> None:
         await user_repo.create(
-            name=name.value,
-            email=email.value,
+            name=name.value.lower(),
+            email=email.value.lower(),
             password=password.value,
         )
         name.value = ""
@@ -131,3 +196,161 @@ async def index(
             password = ui.input(label="Password", password=True)
             ui.button(on_click=create, icon="add")
         await user_list(user_repo, token_repo)
+
+
+@ui.page("/create_account")
+async def create_user_index(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def create() -> None:
+        user = await user_repo.create(
+            name=name.value.lower(),
+            email=email.value.lower(),
+            password=password.value,
+        )
+
+        if not first_ans.value or not second_ans.value or not third_ans.value:
+            ui.notify("Answer all three questions.")
+            return
+
+        linked_question = [first_ans.value, second_ans.value, third_ans.value]
+
+        chosen_question = random.randint(0, 2)
+
+        is_question_saved = await user_repo.save_security_qeustion(
+            user.id, chosen_question, linked_question[chosen_question]
+        )
+        if not is_question_saved:
+            ui.notify("Failed to save security question.")
+            return
+
+        ui.notify("Account created")
+
+        name.value = ""
+        email.value = ""
+        password.value = ""
+        user_list.refresh()
+
+    with ui.column().classes("mx-auto"):
+        vacation = QUESTION[SecurityQuestion.VACATION_PLACE]
+        growup = QUESTION[SecurityQuestion.GROW_UP_CITY]
+        friend = QUESTION[SecurityQuestion.BEST_FRIEND]
+        ui.label("Create Account")
+
+        with ui.row().classes("w-full items-center px-4"):
+            name = ui.input(label="Name")
+            email = ui.input(label="Email")
+            password = ui.input(label="Password", password=True)
+            ui.label("Answer security questions").classes("w-full")
+
+        with ui.row():
+            ui.label(f"1) {vacation}")
+            first_ans = ui.input("Answer 1", password=True).classes("w-full")
+        with ui.row():
+            ui.label(f"2) {growup}")
+            second_ans = ui.input("Answer 2", password=True).classes("w-full")
+        with ui.row():
+            ui.label(f"3) {friend}")
+            third_ans = ui.input("Answer 3", password=True).classes("w-full")
+
+            ui.button(on_click=create, icon="add")
+            ui.link("Back to login", "/")
+
+
+@ui.page("/verify_email")
+async def verify_email_index(
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    async def verify_email():
+        try:
+            if not email.value:
+                ui.notify("Empty email")
+                return
+            verified_user = await user_repo.get_by_email(email.value)
+            if not verified_user:
+                ui.notify("User not found")
+                return
+            ui.navigate.to("/forget_password/" + str(verified_user.id))
+
+        except Exception as e:
+            ui.notify(e)
+            return
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Reset Password").classes("text-xl font-bold")
+
+        email = ui.input(label="Email")
+
+        ui.button("Reset Password", on_click=verify_email, icon="lock_reset")
+        ui.link("Back to login", "/").classes("text-sm")
+
+
+@ui.page("/forget_password/{user_id}")
+async def forget_password_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+
+    async def reset_password(user):
+        try:
+            if str(user.id) != user_id or user.security_answer != security_answer.value:
+                ui.notify("Wrong security answer")
+                return
+            ui.notify("Success")
+            private_key = token_repo.get_private_key()
+
+            utc_now = datetime.now(timezone.utc)
+            expiry_date = utc_now + timedelta(hours=1)
+
+            if user_id is not None:
+                header = {"alg": "RS256"}
+                payload = {
+                    "sub": str(user_id),
+                    "exp": int(expiry_date.timestamp()),
+                    "tier": int(user.tier),
+                }
+                token = jwt.encode(header, payload, private_key).decode("utf-8")
+                # token_jwt = token.decode("utf-8")
+                # create a new token and deactivate the old one if a user already has one
+                await token_repo.create(user_id, token)
+                # result = {
+                #     "token": {token},
+                # }
+
+            data = {
+                "token": {"jwt": token},
+                "update_in": {
+                    "name": user.name,
+                    "email": user.email,
+                    "tier": user.tier,
+                    "password": user.password,
+                    "new_password": new_password.value,
+                },
+            }
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.put(f"/v2/users/{str(user.id)}", json=data)
+
+            if resp.is_success:
+                ui.notify("Success")
+            else:
+                ui.notify("Fail")
+
+        except Exception as e:
+            ui.notify(f"Error: {e}")
+            return
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Reset Password").classes("text-xl font-bold")
+        ui.label(QUESTION[SecurityQuestion(user.security_question)])
+        security_answer = ui.input("Security Answer")
+        new_password = ui.input("New Password", password=True)
+        confirm_password = ui.input("Confirm New Password", password=True)
+
+        ui.button(
+            "Reset Password",
+            on_click=lambda: reset_password(user),
+            icon="lock_reset",
+        )
+        ui.link("Back to login", "/").classes("text-sm")

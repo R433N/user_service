@@ -36,15 +36,6 @@ app = FastAPI()
 rate_limit = 10
 
 
-def require_token(authorization: str = Header(None)):
-    """THis used the fastapi import header, basiucally it checks
-    if there is a token for the authenticated user endpoints that i Created
-    In V2 -Jake"""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise Exception("Unauthorized: missing token")
-    return authorization.replace("Bearer ", "").strip()
-
-
 class AuthenticationInput(BaseModel):
     name: str
     password: str
@@ -69,6 +60,9 @@ class TokenInput(BaseModel):
 
 # --------------------------------------
 #           Original endpoints
+
+
+ui.run_with(app, mount_path="/admin", favicon="👤", title="login")
 
 
 @app.post("/users/", status_code=201)
@@ -229,22 +223,19 @@ async def update_user_v2(
     user_id: str,
     response: Response,
     token: TokenInput,
-    # updates: dict,
     request: Request,
     update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # private_key = token_repo.get_private_key()
-    # claims = jwt.decode(token, private_key)
-    # if claims.validate() is None:
+    # If use_token is not None, that means either a user does not exits or token does not exits
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
     # Converting TokenInput class to dict class
     updates = update_in.model_dump(exclude={"id", "password", "token"})
-    user_id_uuid = uuid.UUID(user_id)
-    updated_user = await user_repo.update_user(user_id_uuid, updates)
+    # user_id_uuid = uuid.UUID(user_id)
+    updated_user = await user_repo.update_user(user_id, updates)
     if updated_user:
         return {"detail": f"User {user_id} is updated"}
     else:
@@ -252,7 +243,7 @@ async def update_user_v2(
         return {"detail": f"User {user_id} is not found"}
 
 
-# delete user (authenticated)
+# delete user
 @app.delete("/v2/users/{user_id}")
 async def delete_user_v2(
     user_id: str,
@@ -666,9 +657,6 @@ async def get_avatar(id: str):
     return FileResponse(avatar_path, media_type="image/png")
 
 
-ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
-
-
 @app.get("/v2/users/{user_id}/avatar")
 async def get_avatar_v2(
     user_id: str,
@@ -782,8 +770,8 @@ async def delete_profile_picture(
     return {"detail": f"Avatar deleted for user {user_id}"}
 
 
-
 active_sessions = {}
+
 
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
@@ -791,7 +779,7 @@ async def start_timer(
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    #starting a study timenr and logging start time
+    # starting a study timenr and logging start time
 
     # check if the user exts by getting by id
     # if it doesnt exist return error message
@@ -834,7 +822,7 @@ async def stop_timer(
     start_time = active_sessions.pop(user_id)
     elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
 
-    #maybe have a check since it is in minutes, so lets have minnimum one minute of data
+    # maybe have a check since it is in minutes, so lets have minnimum one minute of data
     if elapsed_minutes <= 0:
         response.status_code = 400
         return {"detail": "Timer too short, must run for at least one minute"}
@@ -852,9 +840,9 @@ async def stop_timer(
 async def get_leaderboard(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    #this function will return a leaderboard in descending order
+    # this function will return a leaderboard in descending order
 
-    users = user_repo.get_leaderboard()  
+    users = user_repo.get_leaderboard()
 
     leaderboard = [
         {

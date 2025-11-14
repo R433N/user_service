@@ -6,6 +6,7 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
+from user_service.models.enums import SecurityQuestion, QUESTION
 
 from sqlalchemy.exc import IntegrityError
 import sqlalchemy as sa
@@ -36,8 +37,11 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
-    total_minutes = Column(Integer, nullable=False, server_default=sa.text("0"), default=0)
-
+    total_minutes = Column(
+        Integer, nullable=False, server_default=sa.text("0"), default=0
+    )
+    security_question = Column(Integer, nullable=False)
+    security_answer = Column(String, nullable=False)
 
 
 class UserRepository:
@@ -76,12 +80,14 @@ class UserRepository:
                 tier=tier,
             )
 
-        except IntegrityError:  # since api will catch this, also import it at top of page
-            self.session.rollback()
-            ui.notify(
-                f"User with name: '{name}' or email: '{email}' already exists. Please try again."
-            )
-            raise ValueError("Duplicate username or email.")
+        # except (
+        #     IntegrityError
+        # ):  # since api will catch this, also import it at top of page
+        #     self.session.rollback()
+        #     ui.notify(
+        #         f"User with name: '{name}' or email: '{email}' already exists. Please try again."
+        #     )
+        #     raise ValueError("Duplicate username or email.")
 
         except Exception as e:
             self.session.rollback()
@@ -93,6 +99,36 @@ class UserRepository:
         result = self.session.execute(stmt)
         self.session.commit()
         return result
+
+    async def save_security_qeustion(
+        self, id: uuid, question: int, answer: str
+    ) -> bool:
+        # hashed_answer = Password.get_password_hash(answer)
+        stmt = (
+            update(User)
+            .where(User.id == id)
+            .values(security_question=question, security_answer=answer)
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result.rowcount > 0
+
+    async def get_security_question(self, id: uuid) -> SecurityQuestion:
+        stmt = select(User.security_question).where(User.id == id)
+        result = self.session.execute(stmt).scalar_one_or_none()
+        if result is None:
+            return {"None"}
+        question_number = SecurityQuestion(result)
+        return question_number
+
+    async def verify_security_answer(self, id: uuid, answer: str) -> bool:
+        stmt = select(User.security_answer).where(
+            User.id == id and User.security_answer == answer
+        )
+        result = self.session.execute(stmt).scalar_one_or_none()
+        if not result:
+            return False
+        return True
 
     async def get_user_id(self, name: str) -> UUID:
         stmt = select(User).where(User.name == name)
@@ -116,8 +152,15 @@ class UserRepository:
         result = self.session.execute(user_query).scalar_one_or_none()
         return result
 
+    async def get_by_email(self, email: EmailStr) -> User:
+        """Get user by email, edited to use db to have faster lookup to find just the email
+        added user index with alembic"""
+        user_query = select(User).where(User.email == email)
+        result = self.session.execute(user_query).scalar_one_or_none()
+        return result
+
     # As the instruction mentions, the system has to find a user by their id, not their name
-    async def get_by_user_id(self, id: uuid) -> User:
+    async def get_by_user_id(self, id: str) -> User:
         """Get user by name"""
         try:
             user = next((u for u in await self.get_all() if str(u.id) == id), None)
@@ -138,6 +181,7 @@ class UserRepository:
 
         new_password = updates.pop("new_password", None)
         if new_password:
+            # updates["password"] = new_password
             updates["password"] = Password.get_password_hash(new_password)
         # user_id_uuid = uuid.UUID(user_id)
         stmt = (
@@ -179,6 +223,23 @@ class UserRepository:
         self.session.commit()
         return result.rowcount > 0
 
+    async def update_password_by_email(
+        self, email: EmailStr, new_password: str
+    ) -> bool:
+        # email = str(email)
+        hashed = Password.get_password_hash(new_password)
+        user_query = select(User).where(User.email == email.value)
+        result = self.session.execute(user_query).scalar_one_or_none()
+        if not result:
+            return False
+
+        stmt = update(User).where(User.email == email).values(password=hashed)
+        res = self.session.execute(stmt)
+        self.session.commit()
+        if res.rowcount > 0:
+            return True
+        return False
+
     async def verify_password(self, user, password: str) -> bool:
         """Verify that a plain password matches the stored hashed password."""
         try:
@@ -195,7 +256,7 @@ class UserRepository:
             return None
         else:
             return result.id
-        
+
     def increment_minutes(self, user_id: str, minutes: int):
         # this is the fuvntion for increasing minutes that i use in Start timer and End Timter
         # It then gets used in leaderboards
@@ -210,14 +271,22 @@ class UserRepository:
         self.session.commit()
         return result.scalar_one()
 
-
     def get_leaderboard(self):
-        #creates a leaderboard endpoint, that has it ranked in descdeing mintues
+        # creates a leaderboard endpoint, that has it ranked in descdeing mintues
         # use desc
         # wont work if its async
         stmt = select(User).order_by(User.total_minutes.desc())
         result = self.session.execute(stmt)
         return result.scalars().all()
+
+    async def log_in(self, email: EmailStr, password: str):
+        user = await self.get_by_email(email)
+        if not user:
+            return False
+        is_password_valid = Password.verify_password(password, user.password)
+        if is_password_valid is False:
+            return False
+        return True
 
 
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
