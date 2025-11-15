@@ -30,10 +30,22 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
+from .models.session import get_session_repository, SessionRepository
+from unittest.mock import Mock, patch
+from uuid import UUID
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
+
+
+def require_token(authorization: str = Header(None)):
+    """THis used the fastapi import header, basiucally it checks
+    if there is a token for the authenticated user endpoints that i Created
+    In V2 -Jake"""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise Exception("Unauthorized: missing token")
+    return authorization.replace("Bearer ", "").strip()
 
 
 class AuthenticationInput(BaseModel):
@@ -60,9 +72,6 @@ class TokenInput(BaseModel):
 
 # --------------------------------------
 #           Original endpoints
-
-
-ui.run_with(app, mount_path="/admin", favicon="👤", title="login")
 
 
 @app.post("/users/", status_code=201)
@@ -223,19 +232,22 @@ async def update_user_v2(
     user_id: str,
     response: Response,
     token: TokenInput,
+    # updates: dict,
     request: Request,
     update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # If use_token is not None, that means either a user does not exits or token does not exits
+    # private_key = token_repo.get_private_key()
+    # claims = jwt.decode(token, private_key)
+    # if claims.validate() is None:
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
     # Converting TokenInput class to dict class
     updates = update_in.model_dump(exclude={"id", "password", "token"})
-    # user_id_uuid = uuid.UUID(user_id)
-    updated_user = await user_repo.update_user(user_id, updates)
+    user_id_uuid = uuid.UUID(user_id)
+    updated_user = await user_repo.update_user(user_id_uuid, updates)
     if updated_user:
         return {"detail": f"User {user_id} is updated"}
     else:
@@ -243,7 +255,7 @@ async def update_user_v2(
         return {"detail": f"User {user_id} is not found"}
 
 
-# delete user
+# delete user (authenticated)
 @app.delete("/v2/users/{user_id}")
 async def delete_user_v2(
     user_id: str,
@@ -657,6 +669,8 @@ async def get_avatar(id: str):
     return FileResponse(avatar_path, media_type="image/png")
 
 
+ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
+
 @app.get("/v2/users/{user_id}/avatar")
 async def get_avatar_v2(
     user_id: str,
@@ -769,90 +783,40 @@ async def delete_profile_picture(
         return {"detail": "Avatar not found"}
     return {"detail": f"Avatar deleted for user {user_id}"}
 
+#------------------------------------------------
+#Adaptive Session Length
 
-active_sessions = {}
+@app.post("/v2/users/{user_id}/completed-sessions")
+async def get_completed_sessions(user_id: UUID):
+    # mock data
+    completed_sessions = 8
+    total_sessions = 10
 
-
-@app.post("/v2/users/{user_id}/start-timer")
-async def start_timer(
-    user_id: str,
-    response: Response,
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    # starting a study timenr and logging start time
-
-    # check if the user exts by getting by id
-    # if it doesnt exist return error message
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": f"User with ID {user_id} not found"}
-
-    # if the user is in the active sessions thing, then that means timer is created and dont create a new one
-    if user_id in active_sessions:
-        response.status_code = 400
-        return {"detail": f"Timer already running for user {user.name}"}
-
-    # run the session and recored the start time
-    active_sessions[user_id] = datetime.now()
-    return {"detail": f"Started timer for user {user.name}"}
-
-
-@app.post("/v2/users/{user_id}/stop-timer")
-async def stop_timer(
-    user_id: str,
-    response: Response,
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    # this function will stop the time, and increment the total_minutes
-
-    # check if the user ecists
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": f"User with ID {user_id} not found"}
-
-    # check if the user has a timer active in our active_sessions
-    if user_id not in active_sessions:
-        response.status_code = 400
-        return {"detail": f"No active timer found for user {user.name}"}
-
-    # actually calculate the time, by getting time - the time it first started in start_timer
-    # create a variable that I can subtract from, by grabbing the start time
-    start_time = active_sessions.pop(user_id)
-    elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
-
-    # maybe have a check since it is in minutes, so lets have minnimum one minute of data
-    if elapsed_minutes <= 0:
-        response.status_code = 400
-        return {"detail": "Timer too short, must run for at least one minute"}
-
-    # update the user by calling our increment minutes function
-    updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
+    completion_rate = completed_sessions / total_sessions
 
     return {
-        "detail": f"Stopped timer for {user.name}. Added {elapsed_minutes} minutes.",
-        "total_minutes": updated_user.total_minutes,
+        "user_id": str(user_id),
+        "completed_sessions": completed_sessions,
+        "total_sessions": total_sessions,
+        "completion_rate": completion_rate
+    }
+@app.post("/v2/users/{user_id}/next-session-length")
+async def get_next_session_length(user_id: UUID):
+    # mock data
+    completion_rate = 0.92
+    base_duration = 25  
+
+    if completion_rate > 0.9:
+        next_duration = base_duration * 1.1
+    elif completion_rate < 0.6:
+        next_duration = base_duration * 0.9
+    else:
+        next_duration = base_duration
+
+    return {
+        "user_id": str(user_id),
+        "base_duration": base_duration,
+        "completion_rate": completion_rate,
+        "next_session_duration": round(next_duration, 2)
     }
 
-
-@app.get("/v2/leaderboard")
-async def get_leaderboard(
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    # this function will return a leaderboard in descending order
-
-    users = user_repo.get_leaderboard()
-
-    leaderboard = [
-        {
-            # give themn a rank so I can create colours later in our website
-            "rank": idx + 1,
-            "name": user.name,
-            "email": user.email,
-            "total_minutes": user.total_minutes,
-        }
-        for idx, user in enumerate(users)
-    ]
-
-    return {"leaderboard": leaderboard}
