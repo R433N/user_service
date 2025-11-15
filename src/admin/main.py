@@ -1,9 +1,12 @@
-from fastapi import Depends
+from fastapi import Depends, Request
 from nicegui import ui
 import logging
 from datetime import datetime, timezone, timedelta
 import random
 import os
+import json
+import warnings
+import time
 from authlib.jose import jwt
 import httpx
 from dotenv import load_dotenv
@@ -144,7 +147,7 @@ async def normal_index(
                 resp = await client.post("/v2/authentications/", json=payload)
             if resp.is_success:
                 ui.notify("signed in")
-                ui.navigate.to(f"/user_main/{user.id}")
+                ui.navigate.to(f"/user_main/{str(user.id)}")
             else:
                 ui.notify("Fail")
 
@@ -167,22 +170,18 @@ async def normal_index(
         )
 
 
-@ui.page("/admin")
+@ui.page("/admin/{user_id}")
 async def index(
+    user_id: str,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    user = await user_repo.get_by_user_id(user_id)
+    is_admin = user.tier == 5
 
-    async def create() -> None:
-        await user_repo.create(
-            name=name.value.lower(),
-            email=email.value.lower(),
-            password=password.value,
-        )
-        name.value = ""
-        email.value = ""
-        password.value = ""
-        user_list.refresh()
+    if is_admin == False:
+        ui.notify("Unautherized user")
+        ui.navigate.to("/")
 
     with ui.column().classes("mx-auto"):
         # tailwind
@@ -190,12 +189,12 @@ async def index(
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
-            ui.button(on_click=create, icon="add")
+            # ui.button(on_click=create, icon="add")
         await user_list(user_repo, token_repo)
 
     # password_validation = await show_admin_password_dialog()
     # if not password_validation:
-    #    return
+    #     return
 
 
 @ui.page("/create_account")
@@ -357,10 +356,16 @@ async def forget_password_index(
 @ui.page("/user_main/{user_id}")
 async def track_timer_index(
     user_id: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     user = await user_repo.get_by_user_id(user_id)
+    token = await token_repo.get_token_by_user_id(user_id)
+    is_token_valid = token_repo.use_token(token, request.client.host, True)
+    if is_token_valid is not None:
+        ui.notify("Unautrized user")
+        ui.navigate.to("/")
 
     async def start_timer(user):
         try:

@@ -135,6 +135,12 @@ class TokenRepository:
 
         return None
 
+    async def get_token_by_user_id(self, user_id: str):
+        user_stmt = select(Token.jwt).where(Token.user_id == user_id, Token.active != 0)
+        result = self.session.execute(user_stmt).scalar_one_or_none()
+        self.session.commit()
+        return result
+
 
 # Storage for time duration
 store = {}

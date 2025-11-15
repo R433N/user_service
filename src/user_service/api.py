@@ -855,4 +855,10 @@ async def get_leaderboard(
     return {"leaderboard": leaderboard}
 
 
+@app.get("/x")
+async def get_user_token():
+    ui.label("user page")
+    return
+
+
 ui.run_with(app, mount_path="/", favicon="👤", title="login")
