@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 import random
 import os
+import asyncio
 import json
 import warnings
 import time
@@ -189,12 +190,7 @@ async def index(
             name = ui.input(label="Name")
             email = ui.input(label="Email")
             password = ui.input(label="Password", password=True)
-            # ui.button(on_click=create, icon="add")
         await user_list(user_repo, token_repo)
-
-    # password_validation = await show_admin_password_dialog()
-    # if not password_validation:
-    #     return
 
 
 @ui.page("/create_account")
@@ -404,4 +400,44 @@ async def track_timer_index(
         ui.button(
             "End Timer",
             on_click=lambda: stop_timer(user),
+        )
+        user_id = str(user.id)
+        ui.button(
+            "User Account",
+            on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
+        )
+
+
+@ui.page("/user_account/{user_id}")
+async def manage_user_account_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    token = await token_repo.get_token_by_user_id(user_id)
+    payload = {"jwt": token}
+    user_name = user.name
+
+    async def delete_user():
+        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            resp = await client.request(
+                "DELETE",
+                f"/v2/users/{user_id}",
+                json=payload,
+            )
+
+        if resp.is_success:
+            ui.notify(f"User {user_name} is successfully deleted")
+            await asyncio.sleep(3)
+            ui.navigate.to("/")
+        else:
+            ui.notify("Fail")
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Delete user").classes("text-xl font-bold")
+        ui.button(
+            "Delete user",
+            on_click=lambda: delete_user(),
+            icon="lock_reset",
         )
