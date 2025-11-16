@@ -1,5 +1,5 @@
 from fastapi import Depends, Request
-from nicegui import ui
+from nicegui import ui, app
 import logging
 from datetime import datetime, timezone, timedelta
 import random
@@ -147,6 +147,8 @@ async def normal_index(
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                 resp = await client.post("/v2/authentications/", json=payload)
             if resp.is_success:
+                # token = ui.context.client.storage.user.get("auth_token")
+
                 ui.notify("signed in")
                 ui.navigate.to(f"/user_main/{str(user.id)}")
             else:
@@ -178,6 +180,11 @@ async def index(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     user = await user_repo.get_by_user_id(user_id)
+    # token = ui.context.client.storage.user.get("auth_token")
+    # if not token:
+    #     ui.notify("Please login first", color="warning")
+    #     ui.open("/")
+    #     return
     is_admin = user.tier == 5
 
     if is_admin == False:
@@ -350,12 +357,19 @@ async def forget_password_index(
 
 
 @ui.page("/user_main/{user_id}")
-async def track_timer_index(
+async def user_main_index(
     user_id: str,
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    # storage = ui.context.client.storage.user
+    # token = storage.get("auth_token")
+    # if not token:
+    #     ui.notify("Please login first", color="warning")
+    #     ui.open("/")
+    #     return
+
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
     is_token_valid = token_repo.use_token(token, request.client.host, True)
