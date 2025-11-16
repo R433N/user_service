@@ -8,7 +8,6 @@ import re
 from nicegui import ui
 from user_service.models.enums import SecurityQuestion, QUESTION
 
-from sqlalchemy.exc import IntegrityError
 import sqlalchemy as sa
 
 import uuid

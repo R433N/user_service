@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request, Header, Query
+from fastapi import FastAPI, Depends, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -60,9 +60,6 @@ class TokenInput(BaseModel):
 
 # --------------------------------------
 #           Original endpoints
-
-
-ui.run_with(app, mount_path="/admin", favicon="👤", title="login")
 
 
 @app.post("/users/", status_code=201)
@@ -856,3 +853,6 @@ async def get_leaderboard(
     ]
 
     return {"leaderboard": leaderboard}
+
+
+ui.run_with(app, mount_path="/", favicon="👤", title="login")
