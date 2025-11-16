@@ -34,6 +34,7 @@ from pydantic import BaseModel
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
+private_key = None
 
 
 class AuthenticationInput(BaseModel):
@@ -855,4 +856,10 @@ async def get_leaderboard(
     return {"leaderboard": leaderboard}
 
 
-ui.run_with(app, mount_path="/", favicon="👤", title="login")
+ui.run_with(
+    app,
+    mount_path="/",
+    favicon="👤",
+    title="login",
+    storage_secret="private_key",
+)
