@@ -424,6 +424,7 @@ async def manage_user_account_index(
     token = await token_repo.get_token_by_user_id(user_id)
     payload = {"jwt": token}
     user_name = user.name
+    avatar = f"/users/{str(user_id)}/avatar"
 
     async def delete_user():
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
@@ -442,6 +443,7 @@ async def manage_user_account_index(
 
     with ui.card().classes("mx-auto"):
         ui.label("Delete user").classes("text-xl font-bold")
+        ui.image(avatar)
         ui.button(
             "Delete user",
             on_click=lambda: delete_user(),
