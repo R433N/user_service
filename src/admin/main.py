@@ -411,6 +411,7 @@ async def user_main_index(
             "User Account",
             on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
         )
+        ui.button("Log Out", on_click=lambda: ui.navigate.to("/log_out"))
 
 
 @ui.page("/user_account/{user_id}")
@@ -448,4 +449,12 @@ async def manage_user_account_index(
         )
 
 
-# ui.run(storage_secret="private key to secure the browser session cookie")
+@ui.page("/log_out")
+async def log_out_index():
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Log Out").classes("text-xl font-bold")
+        ui.button(
+            "Log Out",
+            on_click=lambda: ui.navigate.to("/"),
+        )
