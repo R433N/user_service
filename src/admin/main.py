@@ -486,13 +486,16 @@ async def user_update_index(
         payload = {
             "token": {"jwt": token},
             "update_in": {
-                "name": name_input.value,
-                "email": email_input.value,
+                "name": name.value,
+                "email": email.value,
                 "tier": user.tier,
-                "password": password_input.value,
-                "new_password": new_password_input.value,
+                "password": user.password,
+                "new_password": new_password.value,
             },
         }
+        if new_password.value != confirm_new_password.value:
+            ui.notify("New password and Confirm password do not match")
+            return
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
             resp = await client.put(f"/v2/users/{user_id}", json=payload)
         if resp.is_success:
@@ -502,10 +505,10 @@ async def user_update_index(
 
     with ui.card().classes("mx-auto mt-8"):
         ui.label("Update user").classes("text-xl font-bold")
-        name_input = ui.input(label="Name", value=user.name)
-        email_input = ui.input(label="Email", value=user.email)
-        password_input = ui.input(label="Current Password", password=True)
-        new_password_input = ui.input(label="New Password", password=True)
+        name = ui.input(label="Name", value=user.name)
+        email = ui.input(label="Email", value=user.email)
+        new_password = ui.input(label="New Password", password=True)
+        confirm_new_password = ui.input(label="Confirm New Password", password=True)
         ui.button(
             "Update user",
             on_click=lambda: update_user(),
