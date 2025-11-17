@@ -30,8 +30,6 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.session import get_session_repository, SessionRepository
-from unittest.mock import Mock, patch
 from uuid import UUID
 
 from sqlalchemy.future import select

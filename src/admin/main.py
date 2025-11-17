@@ -131,7 +131,7 @@ async def normal_index(
                 ui.notify("Empty email or password")
                 return
             result = await user_repo.log_in(email=email.value, password=password.value)
-            if result == False:
+            if not result:
                 ui.notify("Invalid password")
                 return
             utc_now = datetime.now(timezone.utc)
@@ -184,16 +184,16 @@ async def index(
     user = await user_repo.get_by_user_id(user_id)
     is_admin = user.tier == 5
 
-    if is_admin == False:
+    if not is_admin:
         ui.notify("Unautherized user")
         ui.navigate.to("/")
 
     with ui.column().classes("mx-auto"):
         # tailwind
         with ui.row().classes("w-full items-center px-4"):
-            name = ui.input(label="Name")
-            email = ui.input(label="Email")
-            password = ui.input(label="Password", password=True)
+            ui.input(label="Name")
+            ui.input(label="Email")
+            ui.input(label="Password", password=True)
         await user_list(user_repo, token_repo)
 
 
