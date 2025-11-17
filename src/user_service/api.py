@@ -232,7 +232,6 @@ async def update_user_v2(
         return {"Error occurs"}
     # Converting TokenInput class to dict class
     updates = update_in.model_dump(exclude={"id", "password", "token"})
-    # user_id_uuid = uuid.UUID(user_id)
     updated_user = await user_repo.update_user(user_id, updates)
     if updated_user:
         return {"detail": f"User {user_id} is updated"}
