@@ -947,9 +947,12 @@ async def get_leaderboard(
     users = user_repo.get_leaderboard()
 
     def leaderboard_color(rank: int):
-        if rank == 1: return "#FFD700" # Ggold colour
-        if rank == 2: return "#C0C0C0" #silver
-        if rank == 3: return "#CD7F32"  #bronze
+        if rank == 1: 
+            return "#FFD700" # Ggold colour
+        if rank == 2: 
+            return "#C0C0C0" #silver
+        if rank == 3: 
+            return "#CD7F32"  #bronze
         return "#FFFFFF"  #white
 
 # slightly changed so i can add colour

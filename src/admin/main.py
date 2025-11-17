@@ -497,16 +497,21 @@ async def leaderboard_page():
 
     # ===== Rank font scaling =====
     def rank_size(rank: int) -> str:
-        if rank == 1: return "1.55rem"
-        if rank == 2: return "1.32rem"
-        if rank == 3: return "1.18rem"
+        if rank == 1: 
+            return "1.55rem"
+        if rank == 2:
+            return "1.32rem"
+        if rank == 3: 
+            return "1.18rem"
         return "1.05rem"
 
     # I want the ranks to glow, but the rank 1 is going to have a special glow,
     # so only make a fucntion for 2 and 3
     def glow(rank: int):
-        if rank == 2: return "0 0 12px rgba(192,192,192,0.8)"
-        if rank == 3: return "0 0 12px rgba(205,127,50,0.8)"
+        if rank == 2: 
+            return "0 0 12px rgba(192,192,192,0.8)"
+        if rank == 3: 
+            return "0 0 12px rgba(205,127,50,0.8)"
         return "none"
     
     #title of leaderboard
