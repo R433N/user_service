@@ -200,6 +200,7 @@ async def index(
 @ui.page("/create_account")
 async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
     async def create() -> None:
         user = await user_repo.create(
@@ -222,6 +223,22 @@ async def create_user_index(
         if not is_question_saved:
             ui.notify("Failed to save security question.")
             return
+
+        private_key = token_repo.get_private_key()
+
+        utc_now = datetime.now(timezone.utc)
+        expiry_date = utc_now + timedelta(hours=1)
+
+        if user.id is not None:
+            header = {"alg": "RS256"}
+            payload = {
+                "sub": str(user.id),
+                "exp": int(expiry_date.timestamp()),
+                "tier": int(user.tier),
+            }
+            token = jwt.encode(header, payload, private_key).decode("utf-8")
+            # create a new token and deactivate the old one if a user already has one
+            await token_repo.create(user.id, token)
 
         ui.notify("Account created")
 

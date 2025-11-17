@@ -30,7 +30,7 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.session import get_session_repository, SessionRepository
+# from .models.session import get_session_repository, SessionRepository
 from unittest.mock import Mock, patch
 from uuid import UUID
 
@@ -38,7 +38,8 @@ from sqlalchemy.future import select
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from shared.database import get_db
-from .models.user import StudySession
+
+# from .models.user import StudySession
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -230,15 +231,11 @@ async def update_user_v2(
     user_id: str,
     response: Response,
     token: TokenInput,
-    # updates: dict,
     request: Request,
     update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # private_key = token_repo.get_private_key()
-    # claims = jwt.decode(token, private_key)
-    # if claims.validate() is None:
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
@@ -666,7 +663,6 @@ async def get_avatar(id: str):
     return FileResponse(avatar_path, media_type="image/png")
 
 
-
 @app.get("/v2/users/{user_id}/avatar")
 async def get_avatar_v2(
     user_id: str,
@@ -810,72 +806,66 @@ async def delete_profile_picture(
     return {"detail": f"Avatar deleted for user {user_id}"}
 
 
-#------------------------------------------------
-#Adaptive Session Length
+# ------------------------------------------------
+# Adaptive Session Length
+
 
 # Get completed study sessions and completion rate
-@app.post("/v2/users/{user_id}/completed-sessions")
-async def get_completed_sessions(
-    user_id: UUID,
-    db: Session = Depends(get_db)
-):
-    stmt = select(StudySession).where(StudySession.user_id == user_id)
-    result = db.execute(stmt)
-    sessions = result.scalars().all()
+# @app.post("/v2/users/{user_id}/completed-sessions")
+# async def get_completed_sessions(user_id: UUID, db: Session = Depends(get_db)):
+#     stmt = select(StudySession).where(StudySession.user_id == user_id)
+#     result = db.execute(stmt)
+#     sessions = result.scalars().all()
 
-    total_sessions = len(sessions)
-    completed_sessions = sum(1 for s in sessions if s.completed)
-    # Calculate completion rate by dividing completed sessions by total sessions
-    completion_rate = (
-        completed_sessions / total_sessions if total_sessions > 0 else 0
-    )
-    return {
-        "user_id": str(user_id),
-        "completed_sessions": completed_sessions,
-        "total_sessions": total_sessions,
-        "completion_rate": completion_rate
-    }
+#     total_sessions = len(sessions)
+#     completed_sessions = sum(1 for s in sessions if s.completed)
+#     # Calculate completion rate by dividing completed sessions by total sessions
+#     completion_rate = completed_sessions / total_sessions if total_sessions > 0 else 0
+#     return {
+#         "user_id": str(user_id),
+#         "completed_sessions": completed_sessions,
+#         "total_sessions": total_sessions,
+#         "completion_rate": completion_rate,
+#     }
+
 
 # Determine next session's length based on completion rate
-@app.post("/v2/users/{user_id}/next-session-length")
-async def get_next_session_length(
-    user_id: UUID,
-    db: Session = Depends(get_db)
-):
-    stmt = select(StudySession).where(StudySession.user_id == user_id)
-    result = db.execute(stmt)
-    sessions = result.scalars().all()
+# @app.post("/v2/users/{user_id}/next-session-length")
+# async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
+#     stmt = select(StudySession).where(StudySession.user_id == user_id)
+#     result = db.execute(stmt)
+#     sessions = result.scalars().all()
 
-    total_sessions = len(sessions)
-    completed_sessions = sum(1 for s in sessions if s.completed)
+#     total_sessions = len(sessions)
+#     completed_sessions = sum(1 for s in sessions if s.completed)
 
-    completion_rate = (
-        completed_sessions / total_sessions if total_sessions > 0 else 0
-    )
+#     completion_rate = completed_sessions / total_sessions if total_sessions > 0 else 0
 
-    # Base duration (default 25 or last session)
-    if sessions:
-        last_session = max(sessions, key=lambda s: s.timestamp)
-        base_duration = last_session.duration
-    else:
-        base_duration = 25
+#     # Base duration (default 25 or last session)
+#     if sessions:
+#         last_session = max(sessions, key=lambda s: s.timestamp)
+#         base_duration = last_session.duration
+#     else:
+#         base_duration = 25
 
-    # Adjust next session duration based on completion rate
-    if completion_rate > 0.9:
-        next_duration = base_duration * 1.1
-    elif completion_rate < 0.6:
-        next_duration = base_duration * 0.9
-    else:
-        next_duration = base_duration
+#     # Adjust next session duration based on completion rate
+#     if completion_rate > 0.9:
+#         next_duration = base_duration * 1.1
+#     elif completion_rate < 0.6:
+#         next_duration = base_duration * 0.9
+#     else:
+#         next_duration = base_duration
 
-    return {
-        "user_id": str(user_id),
-        "base_duration": base_duration,
-        "completion_rate": completion_rate,
-        "next_session_duration": round(next_duration, 2)
-    }
+#     return {
+#         "user_id": str(user_id),
+#         "base_duration": base_duration,
+#         "completion_rate": completion_rate,
+#         "next_session_duration": round(next_duration, 2),
+#     }
+
 
 active_sessions = {}
+
 
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
@@ -900,6 +890,7 @@ async def start_timer(
     # run the session and recored the start time
     active_sessions[user_id] = datetime.now()
     return {"detail": f"Started timer for user {user.name}"}
+
 
 @app.post("/v2/users/{user_id}/stop-timer")
 async def stop_timer(
@@ -937,6 +928,7 @@ async def stop_timer(
         "detail": f"Stopped timer for {user.name}. Added {elapsed_minutes} minutes.",
         "total_minutes": updated_user.total_minutes,
     }
+
 
 @app.get("/v2/leaderboard")
 async def get_leaderboard(

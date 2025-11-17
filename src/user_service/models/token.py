@@ -65,11 +65,16 @@ class TokenRepository:
             )
             token_id = uuid.uuid4()
             # Insert a new token
+            jwt_value = (
+                token.decode("utf-8")
+                if isinstance(token, (bytes, bytearray))
+                else token
+            )
             self.session.execute(
                 insert(Token).values(
                     id=token_id,
                     user_id=user_id,
-                    jwt=token.decode("utf-8"),
+                    jwt=jwt_value,
                     created_date=datetime.now(timezone.utc),
                 )
             )
