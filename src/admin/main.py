@@ -439,9 +439,9 @@ async def manage_user_account_index(
 ):
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
-    payload = {"jwt": token}
     user_name = user.name
     avatar = f"/users/{str(user_id)}/avatar"
+    payload = {"jwt": token}
 
     async def delete_user():
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
@@ -458,12 +458,57 @@ async def manage_user_account_index(
         else:
             ui.notify("Fail")
 
-    with ui.card().classes("mx-auto"):
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update user").classes("text-xl font-bold")
+
         ui.label("Delete user").classes("text-xl font-bold")
         ui.image(avatar)
         ui.button(
             "Delete user",
             on_click=lambda: delete_user(),
+            icon="lock_reset",
+        )
+        ui.button(
+            "Upate User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
+        )
+
+
+@ui.page("/user_update/{user_id}")
+async def user_update_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    token = await token_repo.get_token_by_user_id(user_id)
+
+    async def update_user():
+        payload = {
+            "token": {"jwt": token},
+            "update_in": {
+                "name": name_input.value,
+                "email": email_input.value,
+                "tier": user.tier,
+                "password": password_input.value,
+                "new_password": new_password_input.value,
+            },
+        }
+        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            resp = await client.put(f"/v2/users/{user_id}", json=payload)
+        if resp.is_success:
+            ui.notify("User updated")
+        else:
+            ui.notify("Fail")
+
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update user").classes("text-xl font-bold")
+        name_input = ui.input(label="Name", value=user.name)
+        email_input = ui.input(label="Email", value=user.email)
+        password_input = ui.input(label="Current Password", password=True)
+        new_password_input = ui.input(label="New Password", password=True)
+        ui.button(
+            "Update user",
+            on_click=lambda: update_user(),
             icon="lock_reset",
         )
 
