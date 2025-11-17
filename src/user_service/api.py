@@ -34,6 +34,7 @@ from pydantic import BaseModel
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
+private_key = None
 
 
 class AuthenticationInput(BaseModel):
@@ -231,7 +232,6 @@ async def update_user_v2(
         return {"Error occurs"}
     # Converting TokenInput class to dict class
     updates = update_in.model_dump(exclude={"id", "password", "token"})
-    # user_id_uuid = uuid.UUID(user_id)
     updated_user = await user_repo.update_user(user_id, updates)
     if updated_user:
         return {"detail": f"User {user_id} is updated"}
@@ -680,7 +680,6 @@ async def get_avatar_v2(
 @app.post("/v2/users/{user_id}/avatar")
 async def create_profile_picture(
     user_id: str,
-    # token: TokenInput,
     token: str,
     request: Request,
     response: Response,
@@ -704,6 +703,37 @@ async def create_profile_picture(
         content = await file.read()
         avatar_repo.save_avatar(user_id, content)
         return {"detail": f"Avatar uploaded for user {user_id}"}
+    except Exception as e:
+        return {"detail": f"{e}"}
+
+
+@app.post("/users/{user_id}/avatar")
+async def update_profile_picture(
+    user_id: str,
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...),
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+
+    if not file.content_type.startswith("image/"):
+        return "Invalid file type"
+
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
+
+    avatar_path = AVATAR_DIR / f"{user_id}.png"
+    if not avatar_path.exists():
+        response.status_code = 404
+        return {"detail": "Avatar not found"}
+    try:
+        content = await file.read()
+        avatar_repo.save_avatar(user_id, content)
+        return {"detail": f"Avatar updated for user {user_id}"}
     except Exception as e:
         return {"detail": f"{e}"}
 
@@ -855,4 +885,10 @@ async def get_leaderboard(
     return {"leaderboard": leaderboard}
 
 
-ui.run_with(app, mount_path="/", favicon="👤", title="login")
+ui.run_with(
+    app,
+    mount_path="/",
+    favicon="👤",
+    title="login",
+    storage_secret="private_key",
+)

@@ -5,9 +5,6 @@ from datetime import datetime, timezone, timedelta
 import random
 import os
 import asyncio
-import json
-import warnings
-import time
 from authlib.jose import jwt
 import httpx
 from dotenv import load_dotenv
@@ -22,6 +19,7 @@ from user_service.models.token import get_token_repository, TokenRepository
 logger = logging.getLogger("uvicorn.error")
 BASE_URL = "http://127.0.0.1:8000"
 verified_user = None
+private_key = None
 
 
 async def show_admin_password_dialog():
@@ -147,7 +145,11 @@ async def normal_index(
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                 resp = await client.post("/v2/authentications/", json=payload)
             if resp.is_success:
-                # token = ui.context.client.storage.user.get("auth_token")
+                data = resp.json()
+                token = data["result"]["token"][0]
+                app.storage.user["auth_token"] = token
+                app.storage.user["user_id"] = str(user.id)
+                app.storage.user["tier"] = user.tier
 
                 ui.notify("signed in")
                 ui.navigate.to(f"/user_main/{str(user.id)}")
@@ -180,11 +182,6 @@ async def index(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     user = await user_repo.get_by_user_id(user_id)
-    # token = ui.context.client.storage.user.get("auth_token")
-    # if not token:
-    #     ui.notify("Please login first", color="warning")
-    #     ui.open("/")
-    #     return
     is_admin = user.tier == 5
 
     if is_admin == False:
@@ -363,12 +360,6 @@ async def user_main_index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # storage = ui.context.client.storage.user
-    # token = storage.get("auth_token")
-    # if not token:
-    #     ui.notify("Please login first", color="warning")
-    #     ui.open("/")
-    #     return
 
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
@@ -420,6 +411,7 @@ async def user_main_index(
             "User Account",
             on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
         )
+        ui.button("Log Out", on_click=lambda: ui.navigate.to("/log_out"))
 
 
 @ui.page("/user_account/{user_id}")
@@ -432,6 +424,7 @@ async def manage_user_account_index(
     token = await token_repo.get_token_by_user_id(user_id)
     payload = {"jwt": token}
     user_name = user.name
+    avatar = f"/users/{str(user_id)}/avatar"
 
     async def delete_user():
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
@@ -450,8 +443,20 @@ async def manage_user_account_index(
 
     with ui.card().classes("mx-auto"):
         ui.label("Delete user").classes("text-xl font-bold")
+        ui.image(avatar)
         ui.button(
             "Delete user",
             on_click=lambda: delete_user(),
             icon="lock_reset",
+        )
+
+
+@ui.page("/log_out")
+async def log_out_index():
+
+    with ui.card().classes("mx-auto"):
+        ui.label("Log Out").classes("text-xl font-bold")
+        ui.button(
+            "Log Out",
+            on_click=lambda: ui.navigate.to("/"),
         )
