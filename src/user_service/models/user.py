@@ -1,4 +1,15 @@
-from sqlalchemy import String, select, insert, delete, Column, UUID, Integer, update, Boolean, DateTime
+from sqlalchemy import (
+    String,
+    select,
+    insert,
+    delete,
+    Column,
+    UUID,
+    Integer,
+    update,
+    Boolean,
+    DateTime,
+)
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
@@ -330,7 +341,8 @@ class UserOut(BaseModel):
             tier=user.tier,
         )
 
-#This class is for study sessions created by users
+
+# This class is for study sessions created by users
 class StudySession(Base):
     __tablename__ = "study_sessions"
 
