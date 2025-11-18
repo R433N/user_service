@@ -54,6 +54,27 @@ async def show_admin_password_dialog():
         return False
 
 
+def verify_authenticated_token(
+    user_id: str,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    if (("auth_token" in app.storage.user) is False) or (
+        ("user_id" in app.storage.user) is False
+    ):
+        ui.navigate.to("/")
+        return
+    token = app.storage.user["auth_token"]
+    if app.storage.user["user_id"] != user_id is True:
+        ui.notify("User not Found")
+        ui.navigate.to("/")
+        return
+    is_token_valid = token_repo.use_token(token, request.client.host, True)
+    if is_token_valid is not None:
+        ui.notify("Unautrized user")
+        ui.navigate.to("/")
+
+
 @ui.refreshable
 async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> None:
     user_models = await user_repo.get_all()
@@ -156,7 +177,7 @@ async def normal_index(
                 token = data["result"]["token"][0]
                 app.storage.user["auth_token"] = token
                 app.storage.user["user_id"] = str(user.id)
-                # app.storage.user["tier"] = user.tier
+                app.storage.user["name"] = user.name
 
                 ui.notify("signed in")
                 ui.navigate.to(f"/user_main/{str(user.id)}")
@@ -185,22 +206,29 @@ async def normal_index(
 @ui.page("/admin/{user_id}")
 async def index(
     user_id: str,
-    token: str,
+    # token: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    # # ---
     # if (("auth_token" in app.storage.user) is False) or (
     #     ("user_id" in app.storage.user) is False
-    #     ):
-    #         ui.notify("Log in first")
-    #         # time.sleep(3)
-    #         ui.navigate.to("/")
-    #         return
-    #     token = app.storage.user["auth_token"]
-    #     if app.storage.user["user_id"] != user_id is True:
-    #         ui.notify("User not Found")
-    #         ui.navigate.to("/")
-    #         return
+    # ):
+    #     ui.navigate.to("/")
+    #     return
+    # token = app.storage.user["auth_token"]
+    # if app.storage.user["user_id"] != user_id is True:
+    #     ui.notify("User not Found")
+    #     ui.navigate.to("/")
+    #     return
+    # is_token_valid = token_repo.use_token(token, request.client.host, True)
+    # if is_token_valid is not None:
+    #     ui.notify("Unautrized user")
+    #     ui.navigate.to("/")
+    # # ---
+
+    verify_authenticated_token(user_id, request, token_repo)
 
     user = await user_repo.get_by_user_id(user_id)
     is_admin = user.tier == 5
@@ -223,6 +251,7 @@ async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+
     async def create() -> None:
         user = await user_repo.create(
             name=name.value.lower(),
@@ -400,22 +429,23 @@ async def user_main_index(
 ):
     try:
         user = await user_repo.get_by_user_id(user_id)
-        if (("auth_token" in app.storage.user) is False) or (
-            ("user_id" in app.storage.user) is False
-        ):
-            ui.notify("Log in first")
-            # time.sleep(3)
-            ui.navigate.to("/")
-            return
-        token = app.storage.user["auth_token"]
-        if app.storage.user["user_id"] != user_id is True:
-            ui.notify("User not Found")
-            ui.navigate.to("/")
-            return
-        is_token_valid = token_repo.use_token(token, request.client.host, True)
-        if is_token_valid is not None:
-            ui.notify("Unautrized user")
-            ui.navigate.to("/")
+        # # ---
+        # if (("auth_token" in app.storage.user) is False) or (
+        #     ("user_id" in app.storage.user) is False
+        # ):
+        #     ui.navigate.to("/")
+        #     return
+        # token = app.storage.user["auth_token"]
+        # if app.storage.user["user_id"] != user_id is True:
+        #     ui.notify("User not Found")
+        #     ui.navigate.to("/")
+        #     return
+        # is_token_valid = token_repo.use_token(token, request.client.host, True)
+        # if is_token_valid is not None:
+        #     ui.notify("Unautrized user")
+        #     ui.navigate.to("/")
+        #     # ---
+        verify_authenticated_token(user_id, request, token_repo)
     except Exception as e:
         print(e)
         # ui.notify(e)
@@ -448,6 +478,7 @@ async def user_main_index(
             ui.notify(e)
 
     async def log_out():
+        token = app.storage.user["auth_token"]
         payload = {"jwt": token}
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
             resp = await client.request(
@@ -455,9 +486,23 @@ async def user_main_index(
                 "/v2/authentications/",
                 json=payload,
             )
+        if resp.is_success:
+            ui.notify("Success")
+        else:
+            ui.notify("Fail")
+            return
         app.storage.user.pop("auth_token")
         app.storage.user.pop("user_id")
-        ui.notify("Logout Successfully")
+        # ui.notify("Logout Successfully")
+        n = ui.notification(timeout=None)
+        for i in range(10):
+            n.message = f"Computing {i/10:.0%}"
+            n.spinner = True
+            await asyncio.sleep(0.2)
+        n.message = "Logout Successfully!"
+        n.spinner = False
+        await asyncio.sleep(1)
+        n.dismiss()
         ui.navigate.to("/")
 
     with ui.card().classes("mx-auto"):
@@ -482,9 +527,29 @@ async def user_main_index(
 @ui.page("/user_account/{user_id}")
 async def manage_user_account_index(
     user_id: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    # # ---
+    # if (("auth_token" in app.storage.user) is False) or (
+    #     ("user_id" in app.storage.user) is False
+    # ):
+    #     ui.navigate.to("/")
+    #     return
+    # token = app.storage.user["auth_token"]
+    # if app.storage.user["user_id"] != user_id is True:
+    #     ui.notify("User not Found")
+    #     ui.navigate.to("/")
+    #     return
+    # is_token_valid = token_repo.use_token(token, request.client.host, True)
+    # if is_token_valid is not None:
+    #     ui.notify("Unautrized user")
+    #     ui.navigate.to("/")
+    #     # ---
+
+    verify_authenticated_token(user_id, request, token_repo)
+
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
     user_name = user.name
@@ -524,11 +589,14 @@ async def manage_user_account_index(
 @ui.page("/user_update/{user_id}")
 async def user_update_index(
     user_id: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
+
+    verify_authenticated_token(user_id, request, token_repo)
 
     async def update_user():
         payload = {
