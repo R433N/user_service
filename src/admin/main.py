@@ -62,6 +62,8 @@ def verify_authenticated_token(
 ):
     if (("auth_token" in app.storage.user) is False) or (
         ("user_id" in app.storage.user) is False
+        or ("name" in app.storage.user) is False
+        or ("email" in app.storage.user) is False
     ):
         ui.navigate.to("/")
         return
@@ -74,6 +76,21 @@ def verify_authenticated_token(
     if is_token_valid is not None:
         ui.notify("Unautrized user")
         ui.navigate.to("/")
+
+
+async def logout_dialog():
+    n = ui.notification(timeout=None)
+    for i in range(10):
+        n.message = f"Computing {i/10:.0%}"
+        n.spinner = True
+        await asyncio.sleep(0.2)
+    n.message = "Logout Successfully!"
+    n.spinner = False
+    await asyncio.sleep(1)
+    try:
+        n.dismiss()
+    except Exception:
+        pass
 
 
 @ui.refreshable
@@ -179,6 +196,7 @@ async def normal_index(
                 app.storage.user["auth_token"] = token
                 app.storage.user["user_id"] = str(user.id)
                 app.storage.user["name"] = user.name
+                app.storage.user["email"] = user.email
 
                 ui.notify("signed in")
                 ui.navigate.to(f"/user_main/{str(user.id)}")
@@ -456,23 +474,14 @@ async def user_main_index(
                 "/v2/authentications/",
                 json=payload,
             )
-        if resp.is_success:
-            ui.notify("Success")
-        else:
+        if resp.is_success is False:
             ui.notify("Fail")
             return
         app.storage.user.pop("auth_token")
         app.storage.user.pop("user_id")
-        # ui.notify("Logout Successfully")
-        n = ui.notification(timeout=None)
-        for i in range(10):
-            n.message = f"Computing {i/10:.0%}"
-            n.spinner = True
-            await asyncio.sleep(0.2)
-        n.message = "Logout Successfully!"
-        n.spinner = False
-        await asyncio.sleep(1)
-        n.dismiss()
+        app.storage.user.pop("name")
+        app.storage.user.pop("email")
+        await logout_dialog()
         ui.navigate.to("/")
 
     with ui.card().classes("mx-auto"):
@@ -492,6 +501,7 @@ async def user_main_index(
             on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
         )
         ui.button("Log Out", on_click=lambda: log_out())
+        ui.button("Leaderboard", on_click=lambda: ui.navigate.to("/leaderboard"))
 
 
 @ui.page("/user_account/{user_id}")
@@ -623,6 +633,8 @@ async def manage_user_account_index(
 #     on_click=lambda: upload_avatar(),
 #     icon="lock_reset",
 # )
+
+
 @ui.page("/leaderboard")
 async def leaderboard_page():
     """Making leaderboard page that we can connect to, and shows global page"""
@@ -728,3 +740,5 @@ async def leaderboard_page():
         ui.label("🥈 Silver = Rank 2")
         ui.label("🥉 Bronze = Rank 3")
         ui.label("⬜ White = Everyone else")
+
+    ui.button("Back to Login", on_click=lambda: ui.navigate.to("/"))

@@ -939,32 +939,32 @@ async def get_leaderboard(
     users = user_repo.get_leaderboard()
 
     def leaderboard_color(rank: int):
-        if rank == 1: 
-            return "#FFD700" # Ggold colour
-        if rank == 2: 
-            return "#C0C0C0" #silver
-        if rank == 3: 
-            return "#CD7F32"  #bronze
-        return "#FFFFFF"  #white
+        if rank == 1:
+            return "#FFD700"  # Ggold colour
+        if rank == 2:
+            return "#C0C0C0"  # silver
+        if rank == 3:
+            return "#CD7F32"  # bronze
+        return "#FFFFFF"  # white
 
-# slightly changed so i can add colour
+    # slightly changed so i can add colour
     leaderboard = []
 
     for idx, user in enumerate(users):
         rank = idx + 1
-        leaderboard.append({
-            "rank": rank,
-            "name": user.name,
-            "email": user.email,
-            "total_minutes": user.total_minutes,
-            "color": leaderboard_color(rank),  
-            "is_first": rank == 1    # this imma use for crown emoji
-    })
+        leaderboard.append(
+            {
+                "rank": rank,
+                "name": user.name,
+                "email": user.email,
+                "total_minutes": user.total_minutes,
+                "color": leaderboard_color(rank),
+                "is_first": rank == 1,  # this imma use for crown emoji
+            }
+        )
 
     return {"leaderboard": leaderboard}
 
-
-# token_repo: TokenRepository = Depends(get_token_repository)
 
 ui.run_with(
     app,
