@@ -413,6 +413,92 @@ async def user_main_index(
         )
         ui.button("Log Out", on_click=lambda: ui.navigate.to("/log_out"))
 
+        #writing for issue (privroom)
+    async def create_private_room():
+        print("DEBUG: create_private_room called")
+        rooms = app.storage.app.setdefault("rooms", {})
+        #Generate a unique room ID (4 digit code)
+        room_code = str(random.randint(1000, 9999))
+        while room_code in rooms:
+            room_code = str(random.randint(1000, 9999))
+        
+        #create rooms and give host priorities
+        rooms[room_code] = {
+            "host_id": user_id,
+            "participants": {user_id: user.name},
+            "timer_state": "stopped",
+            "start_time": None,
+        }
+        app.storage.app["rooms"] = rooms
+        await ui.notify(f"Room {room_code} created")
+        await ui.navigate.to(f"/room/{room_code}/{user_id}")
+
+        #function for joining a created room
+    async def join_room():
+        room_code = room_code_input.value
+        if not room_code or len(room_code)!= 4:
+            await ui.notify("Please enter a valid 4 digit room code!")
+            return
+        rooms = app.storage.app.get("rooms", {})
+        if room_code not in rooms:
+            ui.notify("Room not found!")
+            return
+        #add user to room participants
+        room_data = rooms[room_code]
+        room_data["participants"][user_id] = user_repo.name
+        app.storage.app["rooms"] = rooms
+
+        await ui.notify(f"Joined room {room_code}")
+        await ui.navigate.to(f"/room/{room_code}/{user_id}")
+
+    #creating a new card and labels + buttons
+    with ui.card().classes("mx-auto"):
+        ui.label("Join Room").classes("text-xl font-bold")
+        room_code_input = ui.input(placeholder="Enter 4 digit room code")
+        ui.button("Join Room", on_click=lambda: join_room(), icon="lock_reset")
+        ui.label("Create Room").classes("text-xl font-bold")
+        ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
+
+#creating the new page for the private room
+@ui.page("/room/{room_code}/{user_id}")
+async def room_page(
+    room_code: str,
+    user_id: str,
+    request: Request,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    # Authentication Check
+    token = await token_repo.get_token_by_user_id(user_id)
+    is_token_valid = token_repo.use_token(token, request.client.host, True)
+    if is_token_valid is not None:
+        await ui.notify("Unauthorized user or session expired.")
+        await ui.navigate.to("/")
+        return
+
+    # --- Initial Room Load ---
+    try:
+        user = await user_repo.get_by_user_id(user_id)  # noqa: F841
+        rooms = app.storage.app.get("rooms", {})
+        if room_code not in rooms:
+            await ui.notify("Room not found or has been ended.")
+            await ui.navigate.to("/")
+            return
+
+        room_data = rooms[room_code]
+        is_host = room_data["host_id"] == user_id  # noqa: F841
+
+    except Exception as e:
+        logger.error(f"Error loading room page: {e}")
+        await ui.notify("An error occurred. Returning to login.")
+        await ui.navigate.to("/")
+        return
+
+
+    #ui for host primarily
+    if is_host:
+        ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
+
 
 @ui.page("/user_account/{user_id}")
 async def manage_user_account_index(

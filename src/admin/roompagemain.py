@@ -69,32 +69,31 @@
 #     user_repo: UserRepository = Depends(get_user_repository),
 #     token_repo: TokenRepository = Depends(get_token_repository),
 # ):
-#     # --- Authentication Check ---
-#     token = await token_repo.get_token_by_user_id(user_id)
-#     is_token_valid = token_repo.use_token(token, request.client.host, True)
-#     if is_token_valid is not None:
-#         ui.notify("Unauthorized user or session expired.")
-#         ui.navigate.to("/")
-#         return
+  # Authentication Check
+    # token = await token_repo.get_token_by_user_id(user_id)
+    # is_token_valid = token_repo.use_token(token, request.client.host, True)
+    # if is_token_valid is not None:
+    #     ui.notify("Unauthorized user or session expired.")
+    #     ui.navigate.to("/")
+    #     return
 
-#     # --- Initial Room Load ---
-#     try:
-#         user = await user_repo.get_by_user_id(user_id)
-#         rooms = app.storage.app.get("rooms", {})
-#         if room_code not in rooms:
-#             ui.notify("Room not found or has been ended.")
-#             ui.navigate.to("/")
-#             return
+    # # --- Initial Room Load ---
+    # try:
+    #     user = await user_repo.get_by_user_id(user_id)  # noqa: F841
+    #     rooms = app.storage.app.get("rooms", {})
+    #     if room_code not in rooms:
+    #         ui.notify("Room not found or has been ended.")
+    #         ui.navigate.to("/")
+    #         return
 
-#         room_data = rooms[room_code]
-#         is_host = room_data["host_id"] == user_id
+    #     room_data = rooms[room_code]
+    #     is_host = room_data["host_id"] == user_id  # noqa: F841
 
-#     except Exception as e:
-#         logger.error(f"Error loading room page: {e}")
-#         ui.notify("An error occurred. Returning to login.")
-#         ui.navigate.to("/")
-#         return
-
+    # except Exception as e:
+    #     logger.error(f"Error loading room page: {e}")
+    #     ui.notify("An error occurred. Returning to login.")
+    #     ui.navigate.to("/")
+    #     return
 #     # --- Host-Only Action: Start Timer for Everyone ---
 #     async def start_session_timer():
 #         rooms = app.storage.app.get("rooms", {})
