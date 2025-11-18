@@ -1,11 +1,18 @@
 from fastapi import Depends, Request
-from nicegui import ui, app
+from nicegui import ui, app, events
 import logging
 from datetime import datetime, timezone, timedelta
+import time
 import random
 import os
 import asyncio
+from nicegui.events import UploadEventArguments
 from authlib.jose import jwt
+from user_service.models.avatar import (
+    get_avatar_repository,
+    AVATAR_DIR,
+    AvatarRespository,
+)
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
@@ -149,7 +156,7 @@ async def normal_index(
                 token = data["result"]["token"][0]
                 app.storage.user["auth_token"] = token
                 app.storage.user["user_id"] = str(user.id)
-                app.storage.user["tier"] = user.tier
+                # app.storage.user["tier"] = user.tier
 
                 ui.notify("signed in")
                 ui.navigate.to(f"/user_main/{str(user.id)}")
@@ -178,9 +185,23 @@ async def normal_index(
 @ui.page("/admin/{user_id}")
 async def index(
     user_id: str,
+    token: str,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    # if (("auth_token" in app.storage.user) is False) or (
+    #     ("user_id" in app.storage.user) is False
+    #     ):
+    #         ui.notify("Log in first")
+    #         # time.sleep(3)
+    #         ui.navigate.to("/")
+    #         return
+    #     token = app.storage.user["auth_token"]
+    #     if app.storage.user["user_id"] != user_id is True:
+    #         ui.notify("User not Found")
+    #         ui.navigate.to("/")
+    #         return
+
     user = await user_repo.get_by_user_id(user_id)
     is_admin = user.tier == 5
 
@@ -191,9 +212,9 @@ async def index(
     with ui.column().classes("mx-auto"):
         # tailwind
         with ui.row().classes("w-full items-center px-4"):
-            name = ui.input(label="Name")
-            email = ui.input(label="Email")
-            password = ui.input(label="Password", password=True)
+            ui.input(label="Name")
+            ui.input(label="Email")
+            ui.input(label="Password", password=True)
         await user_list(user_repo, token_repo)
 
 
@@ -377,13 +398,27 @@ async def user_main_index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-
-    user = await user_repo.get_by_user_id(user_id)
-    token = await token_repo.get_token_by_user_id(user_id)
-    is_token_valid = token_repo.use_token(token, request.client.host, True)
-    if is_token_valid is not None:
-        ui.notify("Unautrized user")
-        ui.navigate.to("/")
+    try:
+        user = await user_repo.get_by_user_id(user_id)
+        if (("auth_token" in app.storage.user) is False) or (
+            ("user_id" in app.storage.user) is False
+        ):
+            ui.notify("Log in first")
+            # time.sleep(3)
+            ui.navigate.to("/")
+            return
+        token = app.storage.user["auth_token"]
+        if app.storage.user["user_id"] != user_id is True:
+            ui.notify("User not Found")
+            ui.navigate.to("/")
+            return
+        is_token_valid = token_repo.use_token(token, request.client.host, True)
+        if is_token_valid is not None:
+            ui.notify("Unautrized user")
+            ui.navigate.to("/")
+    except Exception as e:
+        print(e)
+        # ui.notify(e)
 
     async def start_timer(user):
         try:
@@ -412,6 +447,19 @@ async def user_main_index(
         except Exception as e:
             ui.notify(e)
 
+    async def log_out():
+        payload = {"jwt": token}
+        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            resp = await client.request(
+                "DELETE",
+                "/v2/authentications/",
+                json=payload,
+            )
+        app.storage.user.pop("auth_token")
+        app.storage.user.pop("user_id")
+        ui.notify("Logout Successfully")
+        ui.navigate.to("/")
+
     with ui.card().classes("mx-auto"):
         ui.label("Timer").classes("text-xl font-bold")
         ui.button(
@@ -428,7 +476,7 @@ async def user_main_index(
             "User Account",
             on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
         )
-        ui.button("Log Out", on_click=lambda: ui.navigate.to("/log_out"))
+        ui.button("Log Out", on_click=lambda: log_out())
 
 
 @ui.page("/user_account/{user_id}")
@@ -469,7 +517,7 @@ async def manage_user_account_index(
             icon="lock_reset",
         )
         ui.button(
-            "Upate User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
+            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
         )
 
 
@@ -503,6 +551,33 @@ async def user_update_index(
         else:
             ui.notify("Fail")
 
+    async def upload_avatar(e: events.UploadEventArguments):
+        try:
+            content = await e.read()
+            filename = e.name
+            mime = e.type or "image/png"
+
+            files = {"file": (filename, content, mime)}
+            params = {"token": token}
+
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(
+                    f"/v2/users/{user_id}/avatar",
+                    params=params,
+                    files=files,
+                )
+
+            if resp.is_success:
+                ui.notify("Avatar updated")
+            else:
+                ui.notify(f"Avatar upload failed: {resp.status_code}")
+        except Exception as ex:
+            ui.notify(f"Upload error: {ex}")
+
+    with ui.dialog().props("full-width") as dialog:
+        with ui.card():
+            markdown = ui.markdown()
+
     with ui.card().classes("mx-auto mt-8"):
         ui.label("Update user").classes("text-xl font-bold")
         name = ui.input(label="Name", value=user.name)
@@ -514,14 +589,9 @@ async def user_update_index(
             on_click=lambda: update_user(),
             icon="lock_reset",
         )
-
-
-@ui.page("/log_out")
-async def log_out_index():
-
-    with ui.card().classes("mx-auto"):
-        ui.label("Log Out").classes("text-xl font-bold")
-        ui.button(
-            "Log Out",
-            on_click=lambda: ui.navigate.to("/"),
-        )
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update avatar").classes("text-xl font-bold")
+        ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
+            "accept=.png,.jpg,.jpeg"
+        ).classes("max-w-full")
+        ui.link("Back to login", "/")

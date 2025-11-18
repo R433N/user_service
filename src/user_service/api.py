@@ -952,6 +952,8 @@ async def get_leaderboard(
     return {"leaderboard": leaderboard}
 
 
+# token_repo: TokenRepository = Depends(get_token_repository)
+
 ui.run_with(
     app,
     mount_path="/",
