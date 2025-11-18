@@ -12,6 +12,7 @@ from user_service.models.user import (
     UserRepository,
     UserOut,
     get_user_repository,
+    format_minutes
 )
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
@@ -460,3 +461,108 @@ async def log_out_index():
             "Log Out",
             on_click=lambda: ui.navigate.to("/"),
         )
+
+
+@ui.page("/leaderboard")
+async def leaderboard_page():
+    """Making leaderboard page that we can connect to, and shows global page"""
+    # need this like the start timerm since it has to grab the leaderboard
+    async with httpx.AsyncClient(base_url=BASE_URL) as client:
+        resp = await client.get("/v2/leaderboard")
+
+    if not resp.is_success:
+        ui.notify("Failed to load leaderboard")
+        return
+    # get the json that is the same that is outputted in our endpoint
+    data = resp.json().get("leaderboard", [])
+
+    # glowing stuff for rank 1
+    # in rank1 animtte it is where it does the pulsing, and colour
+    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
+    # !important overrids other things
+    ui.add_head_html("""
+    <style>
+        @keyframes pulse-glow {
+            0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+            50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
+            100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+        }
+        .rank1-animate {
+            animation: pulse-glow 1.7s infinite ease-in-out;
+            color: #FFD700 !important;
+            font-weight: 900 !important;
+        }
+    </style>
+    """)
+
+    # ===== Rank font scaling =====
+    def rank_size(rank: int) -> str:
+        if rank == 1: 
+            return "1.55rem"
+        if rank == 2:
+            return "1.32rem"
+        if rank == 3: 
+            return "1.18rem"
+        return "1.05rem"
+
+    # I want the ranks to glow, but the rank 1 is going to have a special glow,
+    # so only make a fucntion for 2 and 3
+    def glow(rank: int):
+        if rank == 2: 
+            return "0 0 12px rgba(192,192,192,0.8)"
+        if rank == 3: 
+            return "0 0 12px rgba(205,127,50,0.8)"
+        return "none"
+    
+    #title of leaderboard
+    ui.label("🔥 Global Study Leaderboard").classes(
+        "text-4xl font-extrabold text-blue-300 mt-8 mb-8 mx-auto block"
+    )
+
+    #big leaderboard box, emojis found online and copied and pasted
+    with ui.card().classes(
+        "mx-auto w-3/4 bg-[#111827] text-white shadow-2xl p-6 rounded-xl"
+    ):
+        for user in data:
+            rank = user["rank"]
+            name = user["name"]
+            minutes = user["total_minutes"]
+            color = user["color"]
+            crown = " 👑" if rank == 1 else ""
+
+            with ui.row().classes(
+                "w-full py-4 border-b border-gray-700 grid grid-cols-3 place-items-center"
+            ):
+                # make a column on left side that is rank
+                ui.label(f"#{rank}").classes(
+                    "text-lg font-semibold text-gray-300"
+                )
+
+                #make a column in the middle for the name
+                name_label = ui.label(f"{name}{crown}").classes("font-semibold text-center")
+                name_label.style(
+                    f"""
+                    color: {color};
+                    font-size: {rank_size(rank)};
+                    text-shadow: {glow(rank)};
+                    """
+                )
+                if rank == 1:
+                    name_label.classes("rank1-animate")
+
+                # this is the last colum on the right, gonna show the minutes
+                ui.label(format_minutes(minutes)).classes(
+                    "text-gray-200 text-lg font-semibold"
+                )
+
+    # this is gonna be the rankings to show the users, and what colour u get for the name
+    #copied and pasted emoji from online
+    ui.label("🏅 Rank Colours").classes(
+        "text-black text-xl font-bold text-center mt-12 mx-auto block"
+    )
+
+    with ui.column().classes("mx-auto text-center text-black space-y-1 pb-16"):
+        ui.label("🥇 Gold = Rank 1")
+        ui.label("🥈 Silver = Rank 2")
+        ui.label("🥉 Bronze = Rank 3")
+        ui.label("⬜ White = Everyone else")
