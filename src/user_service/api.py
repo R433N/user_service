@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request, Query
+from fastapi import FastAPI, Depends, Form, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -667,7 +667,7 @@ async def get_avatar(id: str):
 async def get_avatar_v2(
     user_id: str,
     response: Response,
-    token: str,
+    token: TokenInput,
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -689,7 +689,7 @@ async def get_avatar_v2(
 @app.post("/v2/users/{user_id}/avatar")
 async def create_profile_picture(
     user_id: str,
-    token: str,
+    token: TokenInput,
     request: Request,
     response: Response,
     file: UploadFile = File(...),
@@ -750,9 +750,9 @@ async def update_profile_picture(
 @app.post("/v2/users/{user_id}/avatar")
 async def update_profile_picture(
     user_id: str,
-    token: str,
     request: Request,
     response: Response,
+    token: str = Form(...),
     file: UploadFile = File(...),
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
