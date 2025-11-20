@@ -719,11 +719,9 @@ async def create_profile_picture(
 @app.post("/users/{user_id}/avatar")
 async def update_profile_picture(
     user_id: str,
-    request: Request,
     response: Response,
     file: UploadFile = File(...),
     user_repo: UserRepository = Depends(get_user_repository),
-    token_repo: TokenRepository = Depends(get_token_repository),
     avatar_repo: AvatarRespository = Depends(get_avatar_repository),
 ):
 
@@ -752,32 +750,35 @@ async def update_profile_picture(
     user_id: str,
     request: Request,
     response: Response,
-    token: str = Form(...),
+    token: TokenInput,
     file: UploadFile = File(...),
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
     avatar_repo: AvatarRespository = Depends(get_avatar_repository),
 ):
-    result = token_repo.use_token(token, request.client.host, True)
-    if result is not None:
-        return {"Error occurs"}
-
-    if not file.content_type.startswith("image/"):
-        return "Invalid file type"
-
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": "User not found"}
-
-    avatar_path = AVATAR_DIR / f"{user_id}.png"
-    if not avatar_path.exists():
-        response.status_code = 404
-        return {"detail": "Avatar not found"}
     try:
-        content = await file.read()
-        avatar_repo.save_avatar(user_id, content)
-        return {"detail": f"Avatar updated for user {user_id}"}
+        result = token_repo.use_token(token, request.client.host, True)
+        if result is not None:
+            return {"Error occurs"}
+
+        if not file.content_type.startswith("image/"):
+            return "Invalid file type"
+
+        user = await user_repo.get_by_user_id(user_id)
+        if not user:
+            response.status_code = 404
+            return {"detail": "User not found"}
+
+        avatar_path = AVATAR_DIR / f"{user_id}.png"
+        if not avatar_path.exists():
+            response.status_code = 404
+            return {"detail": "Avatar not found"}
+        try:
+            content = await file.read()
+            avatar_repo.save_avatar(user_id, content)
+            return {"detail": f"Avatar updated for user {user_id}"}
+        except Exception as e:
+            return {"detail": f"{e}"}
     except Exception as e:
         return {"detail": f"{e}"}
 

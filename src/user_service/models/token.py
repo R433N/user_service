@@ -41,15 +41,13 @@ class TokenRepository:
 
     def get_private_key(self):
         private_key = None
-
         key_path = "src/user_service/private_key.pem"
+
         if not os.path.exists(key_path):
-            # create a temporary test-only private key so tests that expect the file pass
             sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
             os.makedirs(os.path.dirname(key_path), exist_ok=True)
             with open(key_path, "wb") as f:
                 f.write(sample_key)
-        # This reads the key path and read the private key from the file
         with open(key_path, "rb") as f:
             private_key = f.read()
         return private_key

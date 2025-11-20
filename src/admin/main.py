@@ -78,13 +78,13 @@ def verify_authenticated_token(
         ui.navigate.to("/")
 
 
-async def logout_dialog():
+async def notify_success():
     n = ui.notification(timeout=None)
     for i in range(10):
         n.message = f"Computing {i/10:.0%}"
         n.spinner = True
         await asyncio.sleep(0.2)
-    n.message = "Logout Successfully!"
+    n.message = "Completed Successfully!"
     n.spinner = False
     await asyncio.sleep(1)
     try:
@@ -220,6 +220,9 @@ async def normal_index(
             on_click=lambda: ui.navigate.to("/verify_email"),
             icon="lock_reset",
         )
+
+
+messages = []
 
 
 @ui.page("/admin/{user_id}")
@@ -399,10 +402,10 @@ async def forget_password_index(
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                 resp = await client.put(f"/v2/users/{str(user.id)}", json=data)
 
-            if resp.is_success:
-                ui.notify("Success")
-            else:
+            if resp.is_success is False:
                 ui.notify("Fail")
+                return
+            await notify_success()
 
         except Exception as e:
             ui.notify(f"Error: {e}")
@@ -481,7 +484,7 @@ async def user_main_index(
         app.storage.user.pop("user_id")
         app.storage.user.pop("name")
         app.storage.user.pop("email")
-        await logout_dialog()
+        await notify_success()
         ui.navigate.to("/")
 
     with ui.card().classes("mx-auto"):
@@ -549,90 +552,79 @@ async def manage_user_account_index(
         )
 
 
-# @ui.page("/user_update/{user_id}")
-# async def user_update_index(
-#     user_id: str,
-#     request: Request,
-#     user_repo: UserRepository = Depends(get_user_repository),
-#     token_repo: TokenRepository = Depends(get_token_repository),
-# ):
-#     user = await user_repo.get_by_user_id(user_id)
-#     token = await token_repo.get_token_by_user_id(user_id)
+@ui.page("/user_update/{user_id}")
+async def user_update_index(
+    user_id: str,
+    request: Request,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    token = await token_repo.get_token_by_user_id(user_id)
 
-#     verify_authenticated_token(user_id, request, token_repo)
+    verify_authenticated_token(user_id, request, token_repo)
 
-#     async def update_user():
-#         payload = {
-#             "token": {"jwt": token},
-#             "update_in": {
-#                 "name": name.value,
-#                 "email": email.value,
-#                 "tier": user.tier,
-#                 "password": user.password,
-#                 "new_password": new_password.value,
-#             },
-#         }
-#         if new_password.value != confirm_new_password.value:
-#             ui.notify("New password and Confirm password do not match")
-#             return
-#         async with httpx.AsyncClient(base_url=BASE_URL) as client:
-#             resp = await client.put(f"/v2/users/{user_id}", json=payload)
-#         if resp.is_success:
-#             ui.notify("User updated")
-#         else:
-#             ui.notify("Fail")
+    async def update_user():
+        payload = {
+            "token": {"jwt": token},
+            "update_in": {
+                "name": name.value,
+                "email": email.value,
+                "tier": user.tier,
+                "password": user.password,
+                "new_password": new_password.value,
+            },
+        }
+        if new_password.value != confirm_new_password.value:
+            ui.notify("New password and Confirm password do not match")
+            return
+        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            resp = await client.put(f"/v2/users/{user_id}", json=payload)
+        if resp.is_success:
+            ui.notify("User updated")
+        else:
+            ui.notify("Fail")
 
-# async def upload_avatar(e: events.UploadEventArguments):
-#     try:
-#         uploaded = e.files[0]
-#         content = uploaded.content
-#         filename = uploaded.name
-#         import mimetypes
+    async def upload_avatar(e: events.UploadEventArguments):
+        try:
+            import mimetypes
 
-#         mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-#         files = {"file": (filename, content, mime)}
-#         data = {"token": token}
+            file_name = e.file.name
+            content = await e.file.read()
+            mime = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+            files = {"file": (file_name, content, mime)}
 
-#         async with httpx.AsyncClient(base_url=BASE_URL) as client:
-#             resp = await client.post(
-#                 f"/v2/users/{str(user_id)}/avatar", data=data, files=files
-#             )
-#         if resp.is_success:
-#             ui.notify("Avatar updated")
-#         else:
-#             ui.notify(f"Avatar upload failed: {resp.status_code}")
-#         avatar = f"/users/{str(user_id)}/avatar"
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/users/{str(user_id)}/avatar", files=files)
+            if resp.is_success:
+                ui.notify("Avatar updated")
+            else:
+                ui.notify(f"Avatar upload failed: {resp.status_code}")
 
-#     except Exception as ex:
-#         ui.notify(f"Upload error: {ex}")
+        except Exception as ex:
+            ui.notify(f"Upload error: {ex}")
 
-# with ui.dialog().props("full-width") as dialog:
-#     with ui.card():
-#         markdown = ui.markdown()
+    with ui.dialog().props("full-width") as dialog:
+        with ui.card():
+            markdown = ui.markdown()
 
-
-# with ui.card().classes("mx-auto mt-8"):
-#     ui.label("Update user").classes("text-xl font-bold")
-#     name = ui.input(label="Name", value=user.name)
-#     email = ui.input(label="Email", value=user.email)
-#     new_password = ui.input(label="New Password", password=True)
-#     confirm_new_password = ui.input(label="Confirm New Password", password=True)
-#     ui.button(
-#         "Update user",
-#         on_click=lambda: update_user(),
-#         icon="lock_reset",
-#     )
-#     ui.link("Back to login", "/")
-# with ui.card().classes("mx-auto mt-8"):
-#     ui.label("Update avatar").classes("text-xl font-bold")
-#     ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
-#         "accept=.png,.jpg,.jpeg"
-#     ).classes("max-w-full")
-# ui.button(
-#     "Update Profile Picture",
-#     on_click=lambda: upload_avatar(),
-#     icon="lock_reset",
-# )
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update user").classes("text-xl font-bold")
+        name = ui.input(label="Name", value=user.name)
+        email = ui.input(label="Email", value=user.email)
+        new_password = ui.input(label="New Password", password=True)
+        confirm_new_password = ui.input(label="Confirm New Password", password=True)
+        ui.button(
+            "Update user",
+            on_click=lambda: update_user(),
+            icon="lock_reset",
+        )
+        ui.link("Back to login", "/")
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update avatar").classes("text-xl font-bold")
+        ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
+            "accept=.png,.jpg,.jpeg"
+        ).classes("max-w-full")
 
 
 @ui.page("/leaderboard")
