@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request, Query
+from fastapi import FastAPI, Depends, Form, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -30,13 +30,16 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
+from .models.session import StudySession, get_session_repository, SessionRepository
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 from sqlalchemy.future import select
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from shared.database import get_db
-from .models.user import StudySession
+
+# from .models.user import StudySession
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -228,15 +231,11 @@ async def update_user_v2(
     user_id: str,
     response: Response,
     token: TokenInput,
-    # updates: dict,
     request: Request,
     update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # private_key = token_repo.get_private_key()
-    # claims = jwt.decode(token, private_key)
-    # if claims.validate() is None:
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
@@ -664,12 +663,11 @@ async def get_avatar(id: str):
     return FileResponse(avatar_path, media_type="image/png")
 
 
-
 @app.get("/v2/users/{user_id}/avatar")
 async def get_avatar_v2(
     user_id: str,
     response: Response,
-    token: str,
+    token: TokenInput,
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -691,7 +689,7 @@ async def get_avatar_v2(
 @app.post("/v2/users/{user_id}/avatar")
 async def create_profile_picture(
     user_id: str,
-    token: str,
+    token: TokenInput,
     request: Request,
     response: Response,
     file: UploadFile = File(...),
@@ -721,11 +719,9 @@ async def create_profile_picture(
 @app.post("/users/{user_id}/avatar")
 async def update_profile_picture(
     user_id: str,
-    request: Request,
     response: Response,
     file: UploadFile = File(...),
     user_repo: UserRepository = Depends(get_user_repository),
-    token_repo: TokenRepository = Depends(get_token_repository),
     avatar_repo: AvatarRespository = Depends(get_avatar_repository),
 ):
 
@@ -752,34 +748,37 @@ async def update_profile_picture(
 @app.post("/v2/users/{user_id}/avatar")
 async def update_profile_picture(
     user_id: str,
-    token: str,
     request: Request,
     response: Response,
+    token: TokenInput,
     file: UploadFile = File(...),
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
     avatar_repo: AvatarRespository = Depends(get_avatar_repository),
 ):
-    result = token_repo.use_token(token, request.client.host, True)
-    if result is not None:
-        return {"Error occurs"}
-
-    if not file.content_type.startswith("image/"):
-        return "Invalid file type"
-
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": "User not found"}
-
-    avatar_path = AVATAR_DIR / f"{user_id}.png"
-    if not avatar_path.exists():
-        response.status_code = 404
-        return {"detail": "Avatar not found"}
     try:
-        content = await file.read()
-        avatar_repo.save_avatar(user_id, content)
-        return {"detail": f"Avatar updated for user {user_id}"}
+        result = token_repo.use_token(token, request.client.host, True)
+        if result is not None:
+            return {"Error occurs"}
+
+        if not file.content_type.startswith("image/"):
+            return "Invalid file type"
+
+        user = await user_repo.get_by_user_id(user_id)
+        if not user:
+            response.status_code = 404
+            return {"detail": "User not found"}
+
+        avatar_path = AVATAR_DIR / f"{user_id}.png"
+        if not avatar_path.exists():
+            response.status_code = 404
+            return {"detail": "Avatar not found"}
+        try:
+            content = await file.read()
+            avatar_repo.save_avatar(user_id, content)
+            return {"detail": f"Avatar updated for user {user_id}"}
+        except Exception as e:
+            return {"detail": f"{e}"}
     except Exception as e:
         return {"detail": f"{e}"}
 
@@ -808,15 +807,13 @@ async def delete_profile_picture(
     return {"detail": f"Avatar deleted for user {user_id}"}
 
 
-#------------------------------------------------
-#Adaptive Session Length
+# ------------------------------------------------
+# Adaptive Session Length
+
 
 # Get completed study sessions and completion rate
 @app.post("/v2/users/{user_id}/completed-sessions")
-async def get_completed_sessions(
-    user_id: UUID,
-    db: Session = Depends(get_db)
-):
+async def get_completed_sessions(user_id: UUID, db: Session = Depends(get_db)):
     stmt = select(StudySession).where(StudySession.user_id == user_id)
     result = db.execute(stmt)
     sessions = result.scalars().all()
@@ -824,22 +821,18 @@ async def get_completed_sessions(
     total_sessions = len(sessions)
     completed_sessions = sum(1 for s in sessions if s.completed)
     # Calculate completion rate by dividing completed sessions by total sessions
-    completion_rate = (
-        completed_sessions / total_sessions if total_sessions > 0 else 0
-    )
+    completion_rate = completed_sessions / total_sessions if total_sessions > 0 else 0
     return {
         "user_id": str(user_id),
         "completed_sessions": completed_sessions,
         "total_sessions": total_sessions,
-        "completion_rate": completion_rate
+        "completion_rate": completion_rate,
     }
+
 
 # Determine next session's length based on completion rate
 @app.post("/v2/users/{user_id}/next-session-length")
-async def get_next_session_length(
-    user_id: UUID,
-    db: Session = Depends(get_db)
-):
+async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
     stmt = select(StudySession).where(StudySession.user_id == user_id)
     result = db.execute(stmt)
     sessions = result.scalars().all()
@@ -847,9 +840,7 @@ async def get_next_session_length(
     total_sessions = len(sessions)
     completed_sessions = sum(1 for s in sessions if s.completed)
 
-    completion_rate = (
-        completed_sessions / total_sessions if total_sessions > 0 else 0
-    )
+    completion_rate = completed_sessions / total_sessions if total_sessions > 0 else 0
 
     # Base duration (default 25 or last session)
     if sessions:
@@ -870,10 +861,12 @@ async def get_next_session_length(
         "user_id": str(user_id),
         "base_duration": base_duration,
         "completion_rate": completion_rate,
-        "next_session_duration": round(next_duration, 2)
+        "next_session_duration": round(next_duration, 2),
     }
 
+
 active_sessions = {}
+
 
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
@@ -898,6 +891,7 @@ async def start_timer(
     # run the session and recored the start time
     active_sessions[user_id] = datetime.now()
     return {"detail": f"Started timer for user {user.name}"}
+
 
 @app.post("/v2/users/{user_id}/stop-timer")
 async def stop_timer(
@@ -936,6 +930,7 @@ async def stop_timer(
         "total_minutes": updated_user.total_minutes,
     }
 
+
 @app.get("/v2/leaderboard")
 async def get_leaderboard(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -944,16 +939,30 @@ async def get_leaderboard(
 
     users = user_repo.get_leaderboard()
 
-    leaderboard = [
-        {
-            # give themn a rank so I can create colours later in our website
-            "rank": idx + 1,
-            "name": user.name,
-            "email": user.email,
-            "total_minutes": user.total_minutes,
-        }
-        for idx, user in enumerate(users)
-    ]
+    def leaderboard_color(rank: int):
+        if rank == 1:
+            return "#FFD700"  # Ggold colour
+        if rank == 2:
+            return "#C0C0C0"  # silver
+        if rank == 3:
+            return "#CD7F32"  # bronze
+        return "#FFFFFF"  # white
+
+    # slightly changed so i can add colour
+    leaderboard = []
+
+    for idx, user in enumerate(users):
+        rank = idx + 1
+        leaderboard.append(
+            {
+                "rank": rank,
+                "name": user.name,
+                "email": user.email,
+                "total_minutes": user.total_minutes,
+                "color": leaderboard_color(rank),
+                "is_first": rank == 1,  # this imma use for crown emoji
+            }
+        )
 
     return {"leaderboard": leaderboard}
 

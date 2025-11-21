@@ -1,17 +1,25 @@
 from fastapi import Depends, Request
-from nicegui import ui, app
+from nicegui import ui, app, events
 import logging
 from datetime import datetime, timezone, timedelta
+import time
 import random
 import os
 import asyncio
+from nicegui.events import UploadEventArguments
 from authlib.jose import jwt
+from user_service.models.avatar import (
+    get_avatar_repository,
+    AVATAR_DIR,
+    AvatarRespository,
+)
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
     UserRepository,
     UserOut,
     get_user_repository,
+    format_minutes,
 )
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
@@ -45,6 +53,44 @@ async def show_admin_password_dialog():
     elif result != os.getenv("admin_password"):
         ui.notify("Your password is incorrect")
         return False
+
+
+def verify_authenticated_token(
+    user_id: str,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    if (("auth_token" in app.storage.user) is False) or (
+        ("user_id" in app.storage.user) is False
+        or ("name" in app.storage.user) is False
+        or ("email" in app.storage.user) is False
+    ):
+        ui.navigate.to("/")
+        return
+    token = app.storage.user["auth_token"]
+    if app.storage.user["user_id"] != user_id is True:
+        ui.notify("User not Found")
+        ui.navigate.to("/")
+        return
+    is_token_valid = token_repo.use_token(token, request.client.host, True)
+    if is_token_valid is not None:
+        ui.notify("Unautrized user")
+        ui.navigate.to("/")
+
+
+async def notify_success():
+    n = ui.notification(timeout=None)
+    for i in range(10):
+        n.message = f"Computing {i/10:.0%}"
+        n.spinner = True
+        await asyncio.sleep(0.2)
+    n.message = "Completed Successfully!"
+    n.spinner = False
+    await asyncio.sleep(1)
+    try:
+        n.dismiss()
+    except Exception:
+        pass
 
 
 @ui.refreshable
@@ -149,7 +195,8 @@ async def normal_index(
                 token = data["result"]["token"][0]
                 app.storage.user["auth_token"] = token
                 app.storage.user["user_id"] = str(user.id)
-                app.storage.user["tier"] = user.tier
+                app.storage.user["name"] = user.name
+                app.storage.user["email"] = user.email
 
                 ui.notify("signed in")
                 ui.navigate.to(f"/user_main/{str(user.id)}")
@@ -175,12 +222,20 @@ async def normal_index(
         )
 
 
+messages = []
+
+
 @ui.page("/admin/{user_id}")
 async def index(
     user_id: str,
+    # token: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+
+    verify_authenticated_token(user_id, request, token_repo)
+
     user = await user_repo.get_by_user_id(user_id)
     is_admin = user.tier == 5
 
@@ -200,7 +255,9 @@ async def index(
 @ui.page("/create_account")
 async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
+
     async def create() -> None:
         user = await user_repo.create(
             name=name.value.lower(),
@@ -222,6 +279,22 @@ async def create_user_index(
         if not is_question_saved:
             ui.notify("Failed to save security question.")
             return
+
+        private_key = token_repo.get_private_key()
+
+        utc_now = datetime.now(timezone.utc)
+        expiry_date = utc_now + timedelta(hours=1)
+
+        if user.id is not None:
+            header = {"alg": "RS256"}
+            payload = {
+                "sub": str(user.id),
+                "exp": int(expiry_date.timestamp()),
+                "tier": int(user.tier),
+            }
+            token = jwt.encode(header, payload, private_key).decode("utf-8")
+            # create a new token and deactivate the old one if a user already has one
+            await token_repo.create(user.id, token)
 
         ui.notify("Account created")
 
@@ -329,10 +402,10 @@ async def forget_password_index(
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                 resp = await client.put(f"/v2/users/{str(user.id)}", json=data)
 
-            if resp.is_success:
-                ui.notify("Success")
-            else:
+            if resp.is_success is False:
                 ui.notify("Fail")
+                return
+            await notify_success()
 
         except Exception as e:
             ui.notify(f"Error: {e}")
@@ -360,13 +433,13 @@ async def user_main_index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    try:
+        user = await user_repo.get_by_user_id(user_id)
 
-    user = await user_repo.get_by_user_id(user_id)
-    token = await token_repo.get_token_by_user_id(user_id)
-    is_token_valid = token_repo.use_token(token, request.client.host, True)
-    if is_token_valid is not None:
-        ui.notify("Unautrized user")
-        ui.navigate.to("/")
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
+        # ui.notify(e)
 
     async def start_timer(user):
         try:
@@ -395,6 +468,25 @@ async def user_main_index(
         except Exception as e:
             ui.notify(e)
 
+    async def log_out():
+        token = app.storage.user["auth_token"]
+        payload = {"jwt": token}
+        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            resp = await client.request(
+                "DELETE",
+                "/v2/authentications/",
+                json=payload,
+            )
+        if resp.is_success is False:
+            ui.notify("Fail")
+            return
+        app.storage.user.pop("auth_token")
+        app.storage.user.pop("user_id")
+        app.storage.user.pop("name")
+        app.storage.user.pop("email")
+        await notify_success()
+        ui.navigate.to("/")
+
     with ui.card().classes("mx-auto"):
         ui.label("Timer").classes("text-xl font-bold")
         ui.button(
@@ -411,7 +503,8 @@ async def user_main_index(
             "User Account",
             on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
         )
-        ui.button("Log Out", on_click=lambda: ui.navigate.to("/log_out"))
+        ui.button("Log Out", on_click=lambda: log_out())
+        ui.button("Leaderboard", on_click=lambda: ui.navigate.to("/leaderboard"))
 
         #writing for issue (privroom)
     async def create_private_room():
@@ -511,14 +604,17 @@ async def room_page(
 @ui.page("/user_account/{user_id}")
 async def manage_user_account_index(
     user_id: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
+    verify_authenticated_token(user_id, request, token_repo)
+
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
-    payload = {"jwt": token}
     user_name = user.name
     avatar = f"/users/{str(user_id)}/avatar"
+    payload = {"jwt": token}
 
     async def delete_user():
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
@@ -535,7 +631,9 @@ async def manage_user_account_index(
         else:
             ui.notify("Fail")
 
-    with ui.card().classes("mx-auto"):
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update user").classes("text-xl font-bold")
+
         ui.label("Delete user").classes("text-xl font-bold")
         ui.image(avatar)
         ui.button(
@@ -543,14 +641,190 @@ async def manage_user_account_index(
             on_click=lambda: delete_user(),
             icon="lock_reset",
         )
-
-
-@ui.page("/log_out")
-async def log_out_index():
-
-    with ui.card().classes("mx-auto"):
-        ui.label("Log Out").classes("text-xl font-bold")
         ui.button(
-            "Log Out",
-            on_click=lambda: ui.navigate.to("/"),
+            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
         )
+
+
+@ui.page("/user_update/{user_id}")
+async def user_update_index(
+    user_id: str,
+    request: Request,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    token = await token_repo.get_token_by_user_id(user_id)
+
+    verify_authenticated_token(user_id, request, token_repo)
+
+    async def update_user():
+        payload = {
+            "token": {"jwt": token},
+            "update_in": {
+                "name": name.value,
+                "email": email.value,
+                "tier": user.tier,
+                "password": user.password,
+                "new_password": new_password.value,
+            },
+        }
+        if new_password.value != confirm_new_password.value:
+            ui.notify("New password and Confirm password do not match")
+            return
+        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            resp = await client.put(f"/v2/users/{user_id}", json=payload)
+        if resp.is_success:
+            ui.notify("User updated")
+        else:
+            ui.notify("Fail")
+
+    async def upload_avatar(e: events.UploadEventArguments):
+        try:
+            import mimetypes
+
+            file_name = e.file.name
+            content = await e.file.read()
+            mime = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+            files = {"file": (file_name, content, mime)}
+
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/users/{str(user_id)}/avatar", files=files)
+            if resp.is_success:
+                ui.notify("Avatar updated")
+            else:
+                ui.notify(f"Avatar upload failed: {resp.status_code}")
+
+        except Exception as ex:
+            ui.notify(f"Upload error: {ex}")
+
+    with ui.dialog().props("full-width") as dialog:
+        with ui.card():
+            markdown = ui.markdown()
+
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update user").classes("text-xl font-bold")
+        name = ui.input(label="Name", value=user.name)
+        email = ui.input(label="Email", value=user.email)
+        new_password = ui.input(label="New Password", password=True)
+        confirm_new_password = ui.input(label="Confirm New Password", password=True)
+        ui.button(
+            "Update user",
+            on_click=lambda: update_user(),
+            icon="lock_reset",
+        )
+        ui.link("Back to login", "/")
+    with ui.card().classes("mx-auto mt-8"):
+        ui.label("Update avatar").classes("text-xl font-bold")
+        ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
+            "accept=.png,.jpg,.jpeg"
+        ).classes("max-w-full")
+
+
+@ui.page("/leaderboard")
+async def leaderboard_page():
+    """Making leaderboard page that we can connect to, and shows global page"""
+    # need this like the start timerm since it has to grab the leaderboard
+    async with httpx.AsyncClient(base_url=BASE_URL) as client:
+        resp = await client.get("/v2/leaderboard")
+
+    if not resp.is_success:
+        ui.notify("Failed to load leaderboard")
+        return
+    # get the json that is the same that is outputted in our endpoint
+    data = resp.json().get("leaderboard", [])
+
+    # glowing stuff for rank 1
+    # in rank1 animtte it is where it does the pulsing, and colour
+    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
+    # !important overrids other things
+    ui.add_head_html(
+        """
+    <style>
+        @keyframes pulse-glow {
+            0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+            50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
+            100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+        }
+        .rank1-animate {
+            animation: pulse-glow 1.7s infinite ease-in-out;
+            color: #FFD700 !important;
+            font-weight: 900 !important;
+        }
+    </style>
+    """
+    )
+
+    # ===== Rank font scaling =====
+    def rank_size(rank: int) -> str:
+        if rank == 1:
+            return "1.55rem"
+        if rank == 2:
+            return "1.32rem"
+        if rank == 3:
+            return "1.18rem"
+        return "1.05rem"
+
+    # I want the ranks to glow, but the rank 1 is going to have a special glow,
+    # so only make a fucntion for 2 and 3
+    def glow(rank: int):
+        if rank == 2:
+            return "0 0 12px rgba(192,192,192,0.8)"
+        if rank == 3:
+            return "0 0 12px rgba(205,127,50,0.8)"
+        return "none"
+
+    # title of leaderboard
+    ui.label("🔥 Global Study Leaderboard").classes(
+        "text-4xl font-extrabold text-blue-300 mt-8 mb-8 mx-auto block"
+    )
+
+    # big leaderboard box, emojis found online and copied and pasted
+    with ui.card().classes(
+        "mx-auto w-3/4 bg-[#111827] text-white shadow-2xl p-6 rounded-xl"
+    ):
+        for user in data:
+            rank = user["rank"]
+            name = user["name"]
+            minutes = user["total_minutes"]
+            color = user["color"]
+            crown = " 👑" if rank == 1 else ""
+
+            with ui.row().classes(
+                "w-full py-4 border-b border-gray-700 grid grid-cols-3 place-items-center"
+            ):
+                # make a column on left side that is rank
+                ui.label(f"#{rank}").classes("text-lg font-semibold text-gray-300")
+
+                # make a column in the middle for the name
+                name_label = ui.label(f"{name}{crown}").classes(
+                    "font-semibold text-center"
+                )
+                name_label.style(
+                    f"""
+                    color: {color};
+                    font-size: {rank_size(rank)};
+                    text-shadow: {glow(rank)};
+                    """
+                )
+                if rank == 1:
+                    name_label.classes("rank1-animate")
+
+                # this is the last colum on the right, gonna show the minutes
+                ui.label(format_minutes(minutes)).classes(
+                    "text-gray-200 text-lg font-semibold"
+                )
+
+    # this is gonna be the rankings to show the users, and what colour u get for the name
+    # copied and pasted emoji from online
+    ui.label("🏅 Rank Colours").classes(
+        "text-black text-xl font-bold text-center mt-12 mx-auto block"
+    )
+
+    with ui.column().classes("mx-auto text-center text-black space-y-1 pb-16"):
+        ui.label("🥇 Gold = Rank 1")
+        ui.label("🥈 Silver = Rank 2")
+        ui.label("🥉 Bronze = Rank 3")
+        ui.label("⬜ White = Everyone else")
+
+    ui.button("Back to Login", on_click=lambda: ui.navigate.to("/"))
