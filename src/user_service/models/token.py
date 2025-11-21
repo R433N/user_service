@@ -41,15 +41,13 @@ class TokenRepository:
 
     def get_private_key(self):
         private_key = None
-
         key_path = "src/user_service/private_key.pem"
+
         if not os.path.exists(key_path):
-            # create a temporary test-only private key so tests that expect the file pass
             sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
             os.makedirs(os.path.dirname(key_path), exist_ok=True)
             with open(key_path, "wb") as f:
                 f.write(sample_key)
-        # This reads the key path and read the private key from the file
         with open(key_path, "rb") as f:
             private_key = f.read()
         return private_key
@@ -65,11 +63,16 @@ class TokenRepository:
             )
             token_id = uuid.uuid4()
             # Insert a new token
+            jwt_value = (
+                token.decode("utf-8")
+                if isinstance(token, (bytes, bytearray))
+                else token
+            )
             self.session.execute(
                 insert(Token).values(
                     id=token_id,
                     user_id=user_id,
-                    jwt=token.decode("utf-8"),
+                    jwt=jwt_value,
                     created_date=datetime.now(timezone.utc),
                 )
             )
@@ -98,7 +101,6 @@ class TokenRepository:
     # Apply rate-limiting based on user tier if the user is validated
     def use_token(self, token: str, ip_address: str, authenticated_required: bool):
         try:
-
             token_query = select(Token).where(Token.jwt == token, Token.active == 1)
             token_result = self.session.execute(token_query).scalar_one_or_none()
             if token_result is None:
@@ -135,6 +137,12 @@ class TokenRepository:
             return Response(status_code=401)
 
         return None
+
+    async def get_token_by_user_id(self, user_id: str):
+        user_stmt = select(Token.jwt).where(Token.user_id == user_id, Token.active != 0)
+        result = self.session.execute(user_stmt).scalar_one_or_none()
+        self.session.commit()
+        return result
 
 
 # Storage for time duration

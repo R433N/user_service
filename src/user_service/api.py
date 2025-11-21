@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Response, Request, Header, Query
+from fastapi import FastAPI, Depends, Form, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -35,19 +35,21 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
+from .models.session import StudySession, get_session_repository, SessionRepository
+from unittest.mock import Mock, patch
+from uuid import UUID
+
+from sqlalchemy.future import select
+from sqlalchemy.orm import Session
+from sqlalchemy import select
+from shared.database import get_db
+
+# from .models.user import StudySession
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 rate_limit = 10
-
-
-def require_token(authorization: str = Header(None)):
-    """THis used the fastapi import header, basiucally it checks
-    if there is a token for the authenticated user endpoints that i Created
-    In V2 -Jake"""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise Exception("Unauthorized: missing token")
-    return authorization.replace("Bearer ", "").strip()
+private_key = None
 
 
 class AuthenticationInput(BaseModel):
@@ -235,22 +237,17 @@ async def update_user_v2(
     user_id: str,
     response: Response,
     token: TokenInput,
-    # updates: dict,
     request: Request,
     update_in: UpdateInput,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    # private_key = token_repo.get_private_key()
-    # claims = jwt.decode(token, private_key)
-    # if claims.validate() is None:
     result = token_repo.use_token(token.jwt, request.client.host, True)
     if result is not None:
         return {"Error occurs"}
     # Converting TokenInput class to dict class
     updates = update_in.model_dump(exclude={"id", "password", "token"})
-    user_id_uuid = uuid.UUID(user_id)
-    updated_user = await user_repo.update_user(user_id_uuid, updates)
+    updated_user = await user_repo.update_user(user_id, updates)
     if updated_user:
         return {"detail": f"User {user_id} is updated"}
     else:
@@ -672,14 +669,11 @@ async def get_avatar(id: str):
     return FileResponse(avatar_path, media_type="image/png")
 
 
-ui.run_with(app, mount_path="/admin", favicon="👤", title="User Admin")
-
-
 @app.get("/v2/users/{user_id}/avatar")
 async def get_avatar_v2(
     user_id: str,
     response: Response,
-    token: str,
+    token: TokenInput,
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
@@ -701,8 +695,7 @@ async def get_avatar_v2(
 @app.post("/v2/users/{user_id}/avatar")
 async def create_profile_picture(
     user_id: str,
-    # token: TokenInput,
-    token: str,
+    token: TokenInput,
     request: Request,
     response: Response,
     file: UploadFile = File(...),
@@ -729,20 +722,14 @@ async def create_profile_picture(
         return {"detail": f"{e}"}
 
 
-@app.post("/v2/users/{user_id}/avatar")
+@app.post("/users/{user_id}/avatar")
 async def update_profile_picture(
     user_id: str,
-    token: str,
-    request: Request,
     response: Response,
     file: UploadFile = File(...),
     user_repo: UserRepository = Depends(get_user_repository),
-    token_repo: TokenRepository = Depends(get_token_repository),
     avatar_repo: AvatarRespository = Depends(get_avatar_repository),
 ):
-    result = token_repo.use_token(token, request.client.host, True)
-    if result is not None:
-        return {"Error occurs"}
 
     if not file.content_type.startswith("image/"):
         return "Invalid file type"
@@ -760,6 +747,44 @@ async def update_profile_picture(
         content = await file.read()
         avatar_repo.save_avatar(user_id, content)
         return {"detail": f"Avatar updated for user {user_id}"}
+    except Exception as e:
+        return {"detail": f"{e}"}
+
+
+@app.post("/v2/users/{user_id}/avatar")
+async def update_profile_picture(
+    user_id: str,
+    request: Request,
+    response: Response,
+    token: TokenInput,
+    file: UploadFile = File(...),
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    avatar_repo: AvatarRespository = Depends(get_avatar_repository),
+):
+    try:
+        result = token_repo.use_token(token, request.client.host, True)
+        if result is not None:
+            return {"Error occurs"}
+
+        if not file.content_type.startswith("image/"):
+            return "Invalid file type"
+
+        user = await user_repo.get_by_user_id(user_id)
+        if not user:
+            response.status_code = 404
+            return {"detail": "User not found"}
+
+        avatar_path = AVATAR_DIR / f"{user_id}.png"
+        if not avatar_path.exists():
+            response.status_code = 404
+            return {"detail": "Avatar not found"}
+        try:
+            content = await file.read()
+            avatar_repo.save_avatar(user_id, content)
+            return {"detail": f"Avatar updated for user {user_id}"}
+        except Exception as e:
+            return {"detail": f"{e}"}
     except Exception as e:
         return {"detail": f"{e}"}
 
@@ -788,8 +813,66 @@ async def delete_profile_picture(
     return {"detail": f"Avatar deleted for user {user_id}"}
 
 
+# ------------------------------------------------
+# Adaptive Session Length
+
+
+# Get completed study sessions and completion rate
+@app.post("/v2/users/{user_id}/completed-sessions")
+async def get_completed_sessions(user_id: UUID, db: Session = Depends(get_db)):
+    stmt = select(StudySession).where(StudySession.user_id == user_id)
+    result = db.execute(stmt)
+    sessions = result.scalars().all()
+
+    total_sessions = len(sessions)
+    completed_sessions = sum(1 for s in sessions if s.completed)
+    # Calculate completion rate by dividing completed sessions by total sessions
+    completion_rate = completed_sessions / total_sessions if total_sessions > 0 else 0
+    return {
+        "user_id": str(user_id),
+        "completed_sessions": completed_sessions,
+        "total_sessions": total_sessions,
+        "completion_rate": completion_rate,
+    }
+
+
+# Determine next session's length based on completion rate
+@app.post("/v2/users/{user_id}/next-session-length")
+async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
+    stmt = select(StudySession).where(StudySession.user_id == user_id)
+    result = db.execute(stmt)
+    sessions = result.scalars().all()
+
+    total_sessions = len(sessions)
+    completed_sessions = sum(1 for s in sessions if s.completed)
+
+    completion_rate = completed_sessions / total_sessions if total_sessions > 0 else 0
+
+    # Base duration (default 25 or last session)
+    if sessions:
+        last_session = max(sessions, key=lambda s: s.timestamp)
+        base_duration = last_session.duration
+    else:
+        base_duration = 25
+
+    # Adjust next session duration based on completion rate
+    if completion_rate > 0.9:
+        next_duration = base_duration * 1.1
+    elif completion_rate < 0.6:
+        next_duration = base_duration * 0.9
+    else:
+        next_duration = base_duration
+
+    return {
+        "user_id": str(user_id),
+        "base_duration": base_duration,
+        "completion_rate": completion_rate,
+        "next_session_duration": round(next_duration, 2),
+    }
+
 
 active_sessions = {}
+
 
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
@@ -797,7 +880,7 @@ async def start_timer(
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    #starting a study timenr and logging start time
+    # starting a study timenr and logging start time
 
     # check if the user exts by getting by id
     # if it doesnt exist return error message
@@ -840,7 +923,7 @@ async def stop_timer(
     start_time = active_sessions.pop(user_id)
     elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
 
-    #maybe have a check since it is in minutes, so lets have minnimum one minute of data
+    # maybe have a check since it is in minutes, so lets have minnimum one minute of data
     if elapsed_minutes <= 0:
         response.status_code = 400
         return {"detail": "Timer too short, must run for at least one minute"}
@@ -862,19 +945,42 @@ async def stop_timer(
 async def get_leaderboard(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
-    #this function will return a leaderboard in descending order
+    # this function will return a leaderboard in descending order
 
-    users = user_repo.get_leaderboard()  
+    users = user_repo.get_leaderboard()
 
-    leaderboard = [
-        {
-            # give themn a rank so I can create colours later in our website
-            "rank": idx + 1,
-            "name": user.name,
-            "email": user.email,
-            "total_minutes": user.total_minutes,
-        }
-        for idx, user in enumerate(users)
-    ]
+    def leaderboard_color(rank: int):
+        if rank == 1:
+            return "#FFD700"  # Ggold colour
+        if rank == 2:
+            return "#C0C0C0"  # silver
+        if rank == 3:
+            return "#CD7F32"  # bronze
+        return "#FFFFFF"  # white
+
+    # slightly changed so i can add colour
+    leaderboard = []
+
+    for idx, user in enumerate(users):
+        rank = idx + 1
+        leaderboard.append(
+            {
+                "rank": rank,
+                "name": user.name,
+                "email": user.email,
+                "total_minutes": user.total_minutes,
+                "color": leaderboard_color(rank),
+                "is_first": rank == 1,  # this imma use for crown emoji
+            }
+        )
 
     return {"leaderboard": leaderboard}
+
+
+ui.run_with(
+    app,
+    mount_path="/",
+    favicon="👤",
+    title="login",
+    storage_secret="private_key",
+)
