@@ -18,6 +18,11 @@ from .models.token import get_token_repository, TokenRepository
 from fastapi import UploadFile, File
 from fastapi.responses import FileResponse
 from src.event_service.event_routes import router as events_router
+from src.event_service.weekly_stats_repository import(
+    WeeklyStatsRepository, 
+    get_weekly_stats_repository
+)
+from src.event_service.weekly_report_routes import router as weekly_report_router
 
 from .models.friendships import (
     get_friendship_repository,
@@ -127,7 +132,8 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
 app.include_router(events_router)
 # include analytics routes
 app.include_router(analytics_router)
-
+#include weekly report routes
+app.include_router(weekly_report_router)
 
 # Send friend request
 @app.post("/friend-request/")
@@ -841,6 +847,10 @@ async def stop_timer(
 
     # update the user by calling our increment minutes function
     updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
+
+    #To Track Weekly Stats
+    weekly_repo.add_minutes_to_week(uuid.UUID(user_id), elapsed_minutes)
+    weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
 
     return {
         "detail": f"Stopped timer for {user.name}. Added {elapsed_minutes} minutes.",
