@@ -25,12 +25,11 @@ def upgrade() -> None:
         "study_sessions",
         sa.Column("id", sa.UUID(), primary_key=True, nullable=False),
         sa.Column("user_id", sa.UUID(), nullable=False),
+        sa.Column("room_id", sa.UUID(), nullable=False),
         sa.Column("start_time", sa.DateTime(), nullable=False),
         sa.Column("end_time", sa.DateTime(), nullable=False),
+        sa.Column("status", sa.Integer(), nullable=False),
         sa.Column("created_time", sa.DateTime(), nullable=False),
-        sa.Column("project_name", sa.String(), nullable=False),
-        sa.Column("session_code", sa.String(), nullable=False),
-        sa.Column("master", sa.Integer(), nullable=False),
     )
     pass
 

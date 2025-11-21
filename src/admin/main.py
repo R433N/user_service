@@ -506,19 +506,20 @@ async def user_main_index(
         ui.button("Log Out", on_click=lambda: log_out())
         ui.button("Leaderboard", on_click=lambda: ui.navigate.to("/leaderboard"))
 
-        #writing for issue (privroom)
+        # writing for issue (privroom)
+
     async def create_private_room():
         print("DEBUG: create_private_room called")
-        if 'rooms' not in app.storage.general:
+        if "rooms" not in app.storage.general:
             app.storage.general["rooms"] = {}
         rooms = app.storage.general["rooms"]
-        #Generate a unique room ID (4 digit code)
+        # Generate a unique room ID (4 digit code)
         room_code = str(random.randint(1000, 9999))
         print("DEBUG: Initial room_code generated:", room_code)
         while room_code in rooms:
             room_code = str(random.randint(1000, 9999))
-        
-        #create rooms and give host priorities
+
+        # create rooms and give host priorities
         rooms[room_code] = {
             "host_id": user_id,
             "participants": {user_id: user.name},
@@ -529,10 +530,11 @@ async def user_main_index(
         ui.notify(f"Room {room_code} created")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-        #function for joining a created room
+        # function for joining a created room
+
     async def join_room():
         room_code = room_code_input.value
-        if not room_code or len(room_code)!= 4:
+        if not room_code or len(room_code) != 4:
             ui.notify("Please enter a valid 4 digit room code!")
             return
         rooms = app.storage.general.get("rooms", {})
@@ -540,7 +542,7 @@ async def user_main_index(
         if room_code not in rooms:
             ui.notify("Room not found!")
             return
-        #add user to room participants
+        # add user to room participants
         room_data = rooms[room_code]
         room_data["participants"][user_id] = user.name
         app.storage.general["rooms"] = rooms
@@ -548,15 +550,18 @@ async def user_main_index(
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-    #creating a new card and labels + buttons
+    # creating a new card and labels + buttons
     with ui.card().classes("mx-auto"):
         ui.label("Join Room").classes("text-xl font-bold")
         room_code_input = ui.input(placeholder="Enter 4 digit room code")
         ui.button("Join Room", on_click=join_room, icon="lock_reset")
+    with ui.card().classes("max-auto"):
         ui.label("Create Room").classes("text-xl font-bold")
+        project_name_input = ui.input(placeholder="What is your room name?")
         ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
 
-#creating the new page for the private room
+
+# creating the new page for the private room
 @ui.page("/room/{room_code}/{user_id}")
 async def room_page(
     room_code: str,
@@ -591,8 +596,7 @@ async def room_page(
         ui.navigate.to("/")
         return
 
-
-    #ui for host primarily
+    # ui for host primarily
     if is_host:
         ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
     if not is_host:
@@ -602,8 +606,6 @@ async def room_page(
         ui.label("participants:").classes("text-lg font-bold")
     for participant in room_data["participants"].values():
         ui.label(f"- {participant}").classes("text-md")
-        
-
 
 
 @ui.page("/user_account/{user_id}")
