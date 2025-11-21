@@ -971,6 +971,6 @@ ui.run_with(
     app,
     mount_path="/",
     favicon="👤",
-    title="login",
+    title="StudyQuest",
     storage_secret="private_key",
 )
