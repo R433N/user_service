@@ -17,7 +17,7 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
-from user_service.models.enums import SecurityQuestion, QUESTION
+from user_service.models.enums import SecurityQuestion
 
 import sqlalchemy as sa
 
