@@ -416,9 +416,12 @@ async def user_main_index(
         #writing for issue (privroom)
     async def create_private_room():
         print("DEBUG: create_private_room called")
-        rooms = app.storage.app.setdefault("rooms", {})
+        if 'rooms' not in app.storage.general:
+            app.storage.general["rooms"] = {}
+        rooms = app.storage.general["rooms"]
         #Generate a unique room ID (4 digit code)
         room_code = str(random.randint(1000, 9999))
+        print("DEBUG: Initial room_code generated:", room_code)
         while room_code in rooms:
             room_code = str(random.randint(1000, 9999))
         
@@ -429,33 +432,34 @@ async def user_main_index(
             "timer_state": "stopped",
             "start_time": None,
         }
-        app.storage.app["rooms"] = rooms
-        await ui.notify(f"Room {room_code} created")
-        await ui.navigate.to(f"/room/{room_code}/{user_id}")
+        app.storage.general["rooms"] = rooms
+        ui.notify(f"Room {room_code} created")
+        ui.navigate.to(f"/room/{room_code}/{user_id}")
 
         #function for joining a created room
     async def join_room():
         room_code = room_code_input.value
         if not room_code or len(room_code)!= 4:
-            await ui.notify("Please enter a valid 4 digit room code!")
+            ui.notify("Please enter a valid 4 digit room code!")
             return
-        rooms = app.storage.app.get("rooms", {})
+        rooms = app.storage.general.get("rooms", {})
+
         if room_code not in rooms:
             ui.notify("Room not found!")
             return
         #add user to room participants
         room_data = rooms[room_code]
-        room_data["participants"][user_id] = user_repo.name
-        app.storage.app["rooms"] = rooms
+        room_data["participants"][user_id] = user.name
+        app.storage.general["rooms"] = rooms
 
-        await ui.notify(f"Joined room {room_code}")
-        await ui.navigate.to(f"/room/{room_code}/{user_id}")
+        ui.notify(f"Joined room {room_code}")
+        ui.navigate.to(f"/room/{room_code}/{user_id}")
 
     #creating a new card and labels + buttons
     with ui.card().classes("mx-auto"):
         ui.label("Join Room").classes("text-xl font-bold")
         room_code_input = ui.input(placeholder="Enter 4 digit room code")
-        ui.button("Join Room", on_click=lambda: join_room(), icon="lock_reset")
+        ui.button("Join Room", on_click=join_room, icon="lock_reset")
         ui.label("Create Room").classes("text-xl font-bold")
         ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
 
@@ -472,17 +476,17 @@ async def room_page(
     token = await token_repo.get_token_by_user_id(user_id)
     is_token_valid = token_repo.use_token(token, request.client.host, True)
     if is_token_valid is not None:
-        await ui.notify("Unauthorized user or session expired.")
-        await ui.navigate.to("/")
+        ui.notify("Unauthorized user or session expired.")
+        ui.navigate.to("/")
         return
 
     # --- Initial Room Load ---
     try:
         user = await user_repo.get_by_user_id(user_id)  # noqa: F841
-        rooms = app.storage.app.get("rooms", {})
+        rooms = app.storage.general.get("rooms", {})
         if room_code not in rooms:
-            await ui.notify("Room not found or has been ended.")
-            await ui.navigate.to("/")
+            ui.notify("Room not found or has been ended.")
+            ui.navigate.to("/")
             return
 
         room_data = rooms[room_code]
@@ -490,14 +494,18 @@ async def room_page(
 
     except Exception as e:
         logger.error(f"Error loading room page: {e}")
-        await ui.notify("An error occurred. Returning to login.")
-        await ui.navigate.to("/")
+        ui.notify("An error occurred. Returning to login.")
+        ui.navigate.to("/")
         return
 
 
     #ui for host primarily
     if is_host:
         ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
+    if not is_host:
+        ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
+        ui.html("<p>Waiting for host to start the timer...</p>")
+        
 
 
 @ui.page("/user_account/{user_id}")
