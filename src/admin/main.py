@@ -597,8 +597,13 @@ async def room_page(
         ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
     if not is_host:
         ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
-        ui.html("<p>Waiting for host to start the timer...</p>")
+        ui.html("<p>You are a participant in this room.</p>", sanitize=False)
+        ui.label("Waiting for the host to start the timer...").classes("text-lg")
+        ui.label("participants:").classes("text-lg font-bold")
+    for participant in room_data["participants"].values():
+        ui.label(f"- {participant}").classes("text-md")
         
+
 
 
 @ui.page("/user_account/{user_id}")
