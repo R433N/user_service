@@ -684,6 +684,9 @@ async def manage_user_account_index(
         ui.button(
             "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
         )
+    ui.button(
+        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
 @ui.page("/user_update/{user_id}")
@@ -755,6 +758,9 @@ async def user_update_index(
         ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
             "accept=.png,.jpg,.jpeg"
         ).classes("max-w-full")
+    ui.button(
+        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
 @ui.page("/leaderboard")
