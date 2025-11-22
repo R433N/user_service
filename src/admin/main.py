@@ -2,17 +2,11 @@ from fastapi import Depends, Request
 from nicegui import ui, app, events
 import logging
 from datetime import datetime, timezone, timedelta
-import time
 import random
 import os
 import asyncio
-from nicegui.events import UploadEventArguments
 from authlib.jose import jwt
-from user_service.models.avatar import (
-    get_avatar_repository,
-    AVATAR_DIR,
-    AvatarRespository,
-)
+
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
@@ -741,10 +735,6 @@ async def user_update_index(
 
         except Exception as ex:
             ui.notify(f"Upload error: {ex}")
-
-    with ui.dialog().props("full-width") as dialog:
-        with ui.card():
-            markdown = ui.markdown()
 
     with ui.card().classes("mx-auto mt-8"):
         ui.label("Update user").classes("text-xl font-bold")

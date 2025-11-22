@@ -3,24 +3,17 @@ from sqlalchemy import (
     insert,
     update,
     select,
-    delete,
     Column,
     UUID,
     Integer,
     DateTime,
 )
-from authlib.jose import jwt
-import os
 from user_service.models.user import Base
 
-from fastapi import Depends, Response
+from fastapi import Depends
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from shared.database import get_db
-from user_service.models.user import User
-
-import time
-
 import uuid
 
 

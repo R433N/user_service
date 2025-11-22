@@ -1,17 +1,13 @@
-from typing import List, Optional
 from datetime import datetime
 import uuid
 from shared.database import get_db
-from fastapi import Depends, Response
+from fastapi import Depends
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from user_service.models.user import Base
 from sqlalchemy import (
-    String,
     insert,
     update,
-    select,
-    delete,
     Column,
     UUID,
     Integer,
