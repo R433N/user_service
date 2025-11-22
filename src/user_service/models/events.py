@@ -22,3 +22,15 @@ class EventDispatcher:
         if event_name in self._listeners:
             for listener in self._listeners[event_name]:
                 listener(*args, **kwargs)
+
+    def trigger_event(self, event_data=None):
+        """Fire the event, passing event_data to every listener."""
+        for listener in self._listeners:
+            listener(event_data)
+
+
+def my_listener(data):
+    print("Received event with data:", data)
+
+
+dispatcher = EventDispatcher()

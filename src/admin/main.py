@@ -6,7 +6,7 @@ import random
 import os
 import asyncio
 from authlib.jose import jwt
-from user_service.models.events import EventDispatcher
+from user_service.models.events import dispatcher
 
 import httpx
 from dotenv import load_dotenv
@@ -453,7 +453,8 @@ async def user_main_index(
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                 resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
             if resp.is_success:
-                ui.notify("Start started")
+                ui.notify("Timer Start")
+                dispatcher.dispatch("timer_started", user_id)
             else:
                 ui.notify("Fail")
         except Exception as e:
@@ -470,6 +471,12 @@ async def user_main_index(
                 total = data.get("total_minutes")
                 msg = f"Timer stopped. Added {added} minutes. Total: {total} minutes."
                 ui.notify(msg)
+                dispatcher.dispatch(
+                    "timer_stopped",
+                    user_id,
+                    added_minutes=added,
+                    total_minutes=total,
+                )
             else:
                 ui.notify("Fail")
         except Exception as e:
@@ -569,6 +576,12 @@ async def user_main_index(
         )
         room_data["participants"][user_id] = user.name
         app.storage.general["rooms"] = rooms
+        dispatcher.dispatch(
+            "room_joined",
+            room_code,
+            user_id,
+            user_name=user.name,
+        )
 
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
