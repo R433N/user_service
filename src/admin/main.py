@@ -618,7 +618,7 @@ async def room_page_index(
         room_data = rooms[room_code]
 
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        duration = room_data.get("duration_time", 30)
+        # duration = room_data.get("duration_time", 30)
 
     except Exception as e:
         logger.error(f"Error loading room page: {e}")

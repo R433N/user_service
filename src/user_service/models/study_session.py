@@ -1,4 +1,3 @@
-from datetime import datetime
 import uuid
 from shared.database import get_db
 from fastapi import Depends
