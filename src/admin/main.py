@@ -2,17 +2,11 @@ from fastapi import Depends, Request
 from nicegui import ui, app, events
 import logging
 from datetime import datetime, timezone, timedelta
-import time
 import random
 import os
 import asyncio
-from nicegui.events import UploadEventArguments
 from authlib.jose import jwt
-from user_service.models.avatar import (
-    get_avatar_repository,
-    AVATAR_DIR,
-    AvatarRespository,
-)
+
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
@@ -20,6 +14,11 @@ from user_service.models.user import (
     UserOut,
     get_user_repository,
     format_minutes,
+)
+from user_service.models.room import RoomRepository, get_room_repository
+from user_service.models.study_session import (
+    StudySessionRepository,
+    get_study_session_repository,
 )
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
@@ -228,15 +227,21 @@ messages = []
 @ui.page("/admin/{user_id}")
 async def index(
     user_id: str,
-    # token: str,
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
 
-    verify_authenticated_token(user_id, request, token_repo)
+    try:
+        user = await user_repo.get_by_user_id(user_id)
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
 
     user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        ui.navigate.to("/")
+        return
     is_admin = user.tier == 5
 
     if not is_admin:
@@ -432,14 +437,14 @@ async def user_main_index(
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
+    room_repo: RoomRepository = Depends(get_room_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
 ):
     try:
         user = await user_repo.get_by_user_id(user_id)
-
         verify_authenticated_token(user_id, request, token_repo)
     except Exception as e:
         print(e)
-        # ui.notify(e)
 
     async def start_timer(user):
         try:
@@ -507,33 +512,46 @@ async def user_main_index(
         ui.button("Leaderboard", on_click=lambda: ui.navigate.to(f"/leaderboard/{user_id}"))
         ui.button("Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}"))
 
-        #writing for issue (privroom)
-    async def create_private_room():
-        print("DEBUG: create_private_room called")
-        if 'rooms' not in app.storage.general:
-            app.storage.general["rooms"] = {}
-        rooms = app.storage.general["rooms"]
-        #Generate a unique room ID (4 digit code)
-        room_code = str(random.randint(1000, 9999))
-        print("DEBUG: Initial room_code generated:", room_code)
-        while room_code in rooms:
-            room_code = str(random.randint(1000, 9999))
-        
-        #create rooms and give host priorities
-        rooms[room_code] = {
-            "host_id": user_id,
-            "participants": {user_id: user.name},
-            "timer_state": "stopped",
-            "start_time": None,
-        }
-        app.storage.general["rooms"] = rooms
-        ui.notify(f"Room {room_code} created")
-        ui.navigate.to(f"/room/{room_code}/{user_id}")
+        # writing for issue (privroom)
 
-        #function for joining a created room
+    async def create_private_room():
+        try:
+            project_name = project_name_input.value
+            print("DEBUG: create_private_room called")
+            if "rooms" not in app.storage.general:
+                app.storage.general["rooms"] = {}
+            rooms = app.storage.general["rooms"]
+            # Generate a unique room ID (4 digit code)
+            room_code = str(random.randint(1000, 9999))
+            print("DEBUG: Initial room_code generated:", room_code)
+            while room_code in rooms:
+                room_code = str(random.randint(1000, 9999))
+
+            # create rooms and give host priorities
+            rooms[room_code] = {
+                "host_id": user_id,
+                "participants": {user_id: user.name},
+                "timer_state": "stopped",
+                "start_time": None,
+                "duration_time": 30,
+            }
+            app.storage.general["rooms"] = rooms
+            room_id = room_repo.create_room(user_id, room_code, project_name)
+            study_session_repo.create(
+                user_id,
+                room_id,
+            )
+
+            ui.notify(f"Room {room_code} created")
+            ui.navigate.to(f"/room/{room_code}/{user_id}")
+        except Exception as e:
+            print(e)
+
+        # function for joining a created room
+
     async def join_room():
         room_code = room_code_input.value
-        if not room_code or len(room_code)!= 4:
+        if not room_code or len(room_code) != 4:
             ui.notify("Please enter a valid 4 digit room code!")
             return
         rooms = app.storage.general.get("rooms", {})
@@ -541,31 +559,46 @@ async def user_main_index(
         if room_code not in rooms:
             ui.notify("Room not found!")
             return
-        #add user to room participants
+        # add user to room participants
         room_data = rooms[room_code]
+        room_id = room_repo.get_room_id_by_code(room_code)
+        study_session_repo.create(
+            user_id,
+            room_id,
+        )
         room_data["participants"][user_id] = user.name
         app.storage.general["rooms"] = rooms
 
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-    #creating a new card and labels + buttons
+    # creating a new card and labels + buttons
     with ui.card().classes("mx-auto"):
         ui.label("Join Room").classes("text-xl font-bold")
         room_code_input = ui.input(placeholder="Enter 4 digit room code")
         ui.button("Join Room", on_click=join_room, icon="lock_reset")
+    with ui.card().classes("max-auto"):
         ui.label("Create Room").classes("text-xl font-bold")
+        project_name_input = ui.input(placeholder="What is your room name?")
         ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
 
-#creating the new page for the private room
+
+# creating the new page for the private room
 @ui.page("/room/{room_code}/{user_id}")
-async def room_page(
+async def room_page_index(
     room_code: str,
     user_id: str,
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
+    room_repo: RoomRepository = Depends(get_room_repository),
 ):
+
+    # try:
+    #     verify_authenticated_token(user_id, request, token_repo)
+    # except Exception as e:
+    #     print(e)
+
     # Authentication Check
     token = await token_repo.get_token_by_user_id(user_id)
     is_token_valid = token_repo.use_token(token, request.client.host, True)
@@ -584,7 +617,9 @@ async def room_page(
             return
 
         room_data = rooms[room_code]
+
         is_host = room_data["host_id"] == user_id  # noqa: F841
+        duration = room_data.get("duration_time", 30)
 
     except Exception as e:
         logger.error(f"Error loading room page: {e}")
@@ -593,8 +628,7 @@ async def room_page(
         return
     ui.button("Back to Main Page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"))
 
-
-    #ui for host primarily
+    # ui for host primarily
     if is_host:
         ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
     if not is_host:
@@ -604,8 +638,7 @@ async def room_page(
         ui.label("participants:").classes("text-lg font-bold")
     for participant in room_data["participants"].values():
         ui.label(f"- {participant}").classes("text-md")
-        
-
+    # ui.link("Back to user page", f"/user_main/{user_id}")
 
 
 @ui.page("/user_account/{user_id}")
@@ -704,10 +737,6 @@ async def user_update_index(
 
         except Exception as ex:
             ui.notify(f"Upload error: {ex}")
-
-    with ui.dialog().props("full-width") as dialog:
-        with ui.card():
-            markdown = ui.markdown()
 
     with ui.card().classes("mx-auto mt-8"):
         ui.label("Update user").classes("text-xl font-bold")

@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Form, Response, Request, Query
+from fastapi import FastAPI, Depends, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -30,8 +30,9 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.session import StudySession, get_session_repository, SessionRepository
-from unittest.mock import Mock, patch
+from .models.study_session import (
+    StudySession,
+)
 from uuid import UUID
 
 from sqlalchemy.future import select
@@ -39,7 +40,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from shared.database import get_db
 
-# from .models.user import StudySession
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -746,7 +746,7 @@ async def update_profile_picture(
 
 
 @app.post("/v2/users/{user_id}/avatar")
-async def update_profile_picture(
+async def update_authenticated_user_profile_picture(
     user_id: str,
     request: Request,
     response: Response,
@@ -971,6 +971,6 @@ ui.run_with(
     app,
     mount_path="/",
     favicon="👤",
-    title="login",
+    title="StudyQuest",
     storage_secret="private_key",
 )
