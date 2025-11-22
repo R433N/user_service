@@ -6,6 +6,7 @@ import random
 import os
 import asyncio
 from authlib.jose import jwt
+from user_service.models.events import EventDispatcher
 
 import httpx
 from dotenv import load_dotenv
@@ -24,7 +25,8 @@ from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
 logger = logging.getLogger("uvicorn.error")
-BASE_URL = "http://127.0.0.1:8000"
+load_dotenv()
+BASE_URL = os.getenv("BASE_URL")
 verified_user = None
 private_key = None
 

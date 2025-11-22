@@ -142,7 +142,7 @@ class TokenRepository:
                     return Response(status_code=429)
         except Exception:
             return Response(status_code=401)
-
+        # returning None means succeeded
         return None
 
     async def get_token_by_user_id(self, user_id: str):
