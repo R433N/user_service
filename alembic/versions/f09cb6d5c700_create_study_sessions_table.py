@@ -22,19 +22,22 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.create_table(
-        "room",
+        "study_sessions",
         sa.Column("id", sa.UUID(), primary_key=True, nullable=False),
         sa.Column("user_id", sa.UUID(), nullable=False),
-        sa.Column("session_code", sa.Integer(), nullable=False),
-        sa.Column("project_name", sa.String(), nullable=True),
-        sa.Column("active", sa.Integer(), nullable=False),
-        sa.Column("start_time", sa.DateTime(), nullable=False),
+        sa.Column("room_id", sa.UUID(), nullable=False),
+        sa.Column("start_time", sa.DateTime(), nullable=True),
+        sa.Column("end_time", sa.DateTime(), nullable=True),
+        sa.Column("status", sa.Integer(), nullable=False),
         sa.Column("created_time", sa.DateTime(), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], name="fk_participants_id"),
+        sa.ForeignKeyConstraint(["room_id"], ["room.id"], name="fk_room_id"),
     )
     pass
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.drop_table("room")
+    op.drop_table("study_sessions")
     pass

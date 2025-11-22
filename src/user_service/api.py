@@ -30,7 +30,11 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.session import StudySession, get_session_repository, SessionRepository
+from .models.study_session import (
+    StudySession,
+    get_study_session_repository,
+    StudySessionRepository,
+)
 from unittest.mock import Mock, patch
 from uuid import UUID
 
