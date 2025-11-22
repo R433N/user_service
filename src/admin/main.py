@@ -636,7 +636,9 @@ async def room_page_index(
         ui.label("participants:").classes("text-lg font-bold")
     for participant in room_data["participants"].values():
         ui.label(f"- {participant}").classes("text-md")
-    # ui.link("Back to user page", f"/user_main/{user_id}")
+    ui.button(
+        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
 @ui.page("/user_account/{user_id}")
@@ -694,7 +696,7 @@ async def user_update_index(
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
 
-    verify_authenticated_token(user_id, request, token_repo)
+    # verify_authenticated_token(user_id, request, token_repo)
 
     async def update_user():
         payload = {
