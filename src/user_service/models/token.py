@@ -22,8 +22,6 @@ import time
 
 import uuid
 
-# Base = declarative_base()
-
 
 class Token(Base):
     __tablename__ = "token"
@@ -41,15 +39,13 @@ class TokenRepository:
 
     def get_private_key(self):
         private_key = None
-
         key_path = "src/user_service/private_key.pem"
+
         if not os.path.exists(key_path):
-            # create a temporary test-only private key so tests that expect the file pass
             sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
             os.makedirs(os.path.dirname(key_path), exist_ok=True)
             with open(key_path, "wb") as f:
                 f.write(sample_key)
-        # This reads the key path and read the private key from the file
         with open(key_path, "rb") as f:
             private_key = f.read()
         return private_key
@@ -65,11 +61,16 @@ class TokenRepository:
             )
             token_id = uuid.uuid4()
             # Insert a new token
+            jwt_value = (
+                token.decode("utf-8")
+                if isinstance(token, (bytes, bytearray))
+                else token
+            )
             self.session.execute(
                 insert(Token).values(
                     id=token_id,
                     user_id=user_id,
-                    jwt=token.decode("utf-8"),
+                    jwt=jwt_value,
                     created_date=datetime.now(timezone.utc),
                 )
             )

@@ -1,4 +1,13 @@
-from sqlalchemy import String, select, insert, delete, Column, UUID, Integer, update
+from sqlalchemy import (
+    String,
+    select,
+    insert,
+    delete,
+    Column,
+    UUID,
+    Integer,
+    update,
+)
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
 from shared.database import get_db
@@ -6,10 +15,8 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
-from user_service.models.enums import SecurityQuestion, QUESTION
-
+from user_service.models.enums import SecurityQuestion
 import sqlalchemy as sa
-
 import uuid
 
 Base = declarative_base()
@@ -182,7 +189,6 @@ class UserRepository:
         if new_password:
             # updates["password"] = new_password
             updates["password"] = Password.get_password_hash(new_password)
-        # user_id_uuid = uuid.UUID(user_id)
         stmt = (
             update(User)
             .where(User.id == user_id)  # get the user id as a string
@@ -290,6 +296,16 @@ class UserRepository:
 
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
     return UserRepository(db)
+
+
+def format_minutes(total_minutes: int) -> str:
+    if total_minutes < 60:
+        return f"{total_minutes}m"
+    hours = total_minutes // 60
+    minutes = total_minutes % 60
+    if minutes == 0:
+        return f"{hours}h"
+    return f"{hours}h {minutes}m"
 
 
 # This class is user input. A user inserts their personal information to database

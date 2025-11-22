@@ -1,0 +1,70 @@
+from datetime import datetime
+import uuid
+from shared.database import get_db
+from fastapi import Depends
+from datetime import datetime, timezone
+from sqlalchemy.orm import Session
+from user_service.models.user import Base
+from sqlalchemy import (
+    insert,
+    update,
+    Column,
+    UUID,
+    Integer,
+    DateTime,
+)
+
+
+# This class is for study sessions created by users
+class StudySession(Base):
+    __tablename__ = "study_sessions"
+    __table_args__ = {"extend_existing": True}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), nullable=False)
+    room_id = Column(UUID(as_uuid=True), nullable=False)
+    start_time = Column(DateTime, nullable=False)
+    end_time = Column(DateTime, nullable=False)
+    status = Column(Integer, nullable=False)
+    created_time = Column(Integer, nullable=False)
+
+
+class StudySessionRepository:
+    def __init__(self, session):
+        self.session = session
+
+    def create(
+        self,
+        study_session_user_id,
+        study_session_room_id,
+    ):
+        try:
+            self.session.execute(
+                update(StudySession)
+                .where(
+                    StudySession.user_id == study_session_user_id,
+                    StudySession.status == 0,
+                )
+                .values(status=4)
+            )
+            study_session_id = uuid.uuid4()
+            stmt = insert(StudySession).values(
+                id=study_session_id,
+                user_id=study_session_user_id,
+                room_id=study_session_room_id,
+                start_time=None,
+                end_time=None,
+                status=0,
+                created_time=datetime.now(timezone.utc),
+            )
+            result = self.session.execute(stmt)
+            self.session.commit()
+            return result
+        except Exception as e:
+            print(e)
+
+
+def get_study_session_repository(
+    db: Session = Depends(get_db),
+) -> StudySessionRepository:
+    return StudySessionRepository(db)
