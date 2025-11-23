@@ -448,40 +448,6 @@ async def user_main_index(
     except Exception as e:
         print(e)
 
-    async def start_timer(user):
-        try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
-            if resp.is_success:
-                ui.notify("Timer Start")
-                dispatcher.dispatch("timer_started", user_id)
-            else:
-                ui.notify("Fail")
-        except Exception as e:
-            ui.notify(e)
-
-    async def stop_timer(user):
-        try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
-            if resp.is_success:
-                ui.notify("timer stoped")
-                data = resp.json()
-                added = data.get("elapsed_minutes")
-                total = data.get("total_minutes")
-                msg = f"Timer stopped. Added {added} minutes. Total: {total} minutes."
-                ui.notify(msg)
-                dispatcher.dispatch(
-                    "timer_stopped",
-                    user_id,
-                    added_minutes=added,
-                    total_minutes=total,
-                )
-            else:
-                ui.notify("Fail")
-        except Exception as e:
-            ui.notify(e)
-
     async def log_out():
         token = app.storage.user["auth_token"]
         payload = {"jwt": token}
@@ -502,16 +468,6 @@ async def user_main_index(
         ui.navigate.to("/")
 
     with ui.card().classes("mx-auto"):
-        ui.label("Timer").classes("text-xl font-bold")
-        ui.button(
-            "Start Timer",
-            on_click=lambda: start_timer(user),
-            icon="lock_reset",
-        )
-        ui.button(
-            "End Timer",
-            on_click=lambda: stop_timer(user),
-        )
         user_id = str(user.id)
         ui.button(
             "User Account",
@@ -621,6 +577,43 @@ async def room_page_index(
         ui.navigate.to("/")
         return
 
+    async def start_timer(user):
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
+            if resp.is_success:
+                ui.notify("Timer Start")
+                dispatcher.dispatch("timer_started", user_id)
+            else:
+                ui.notify("Fail")
+        except Exception as e:
+            ui.notify(e)
+
+    async def stop_timer(user):
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
+            if resp.is_success:
+                data = resp.json()
+                added = data.get("added_minutes")
+                total = data.get("total_minutes")
+                ui.notify(
+                    str(data["detail"])
+                    + " Total: "
+                    + str(data["total_minutes"])
+                    + " minutes"
+                )
+                dispatcher.dispatch(
+                    "timer_stopped",
+                    user_id,
+                    added_minutes=added,
+                    total_minutes=total,
+                )
+            else:
+                ui.notify("Fail")
+        except Exception as e:
+            ui.notify(e)
+
     # --- Initial Room Load ---
     try:
         user = await user_repo.get_by_user_id(user_id)  # noqa: F841
@@ -642,6 +635,17 @@ async def room_page_index(
         return
 
     # ui for host primarily
+    with ui.card().classes("mx-auto"):
+        ui.label("Timer").classes("text-xl font-bold")
+        ui.button(
+            "Start Timer",
+            on_click=lambda: start_timer(user),
+            icon="lock_reset",
+        )
+        ui.button(
+            "End Timer",
+            on_click=lambda: stop_timer(user),
+        )
     if is_host:
         ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
     if not is_host:
@@ -843,7 +847,8 @@ async def leaderboard_page():
         for user in data:
             rank = user["rank"]
             name = user["name"]
-            minutes = user["total_minutes"]
+            added_minutes = user["added_minutes"]
+            total_minutes = user["total_minutes"]
             color = user["color"]
             crown = " 👑" if rank == 1 else ""
 
@@ -868,7 +873,10 @@ async def leaderboard_page():
                     name_label.classes("rank1-animate")
 
                 # this is the last colum on the right, gonna show the minutes
-                ui.label(format_minutes(minutes)).classes(
+                ui.label(format_minutes(total_minutes)).classes(
+                    "text-gray-200 text-lg font-semibold"
+                )
+                ui.label(format_minutes(added_minutes)).classes(
                     "text-gray-200 text-lg font-semibold"
                 )
 
