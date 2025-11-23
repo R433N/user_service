@@ -13,7 +13,7 @@ from user_service.models.user import (
     UserRepository,
     UserOut,
     get_user_repository,
-    format_minutes,
+    format_seconds,
 )
 from user_service.models.room import RoomRepository, get_room_repository
 from user_service.models.study_session import (
@@ -464,9 +464,9 @@ async def user_main_index(
             if resp.is_success:
                 ui.notify("timer stoped")
                 data = resp.json()
-                added = data.get("elapsed_minutes")
-                total = data.get("total_minutes")
-                msg = f"Timer stopped. Added {added} minutes. Total: {total} minutes."
+                added_seconds = data.get("elapsed_minutes") #SECONDS
+                total_seconds = data.get("total_minutes")   #SECONDS
+                msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
                 ui.notify(msg)
             else:
                 ui.notify("Fail")
@@ -822,7 +822,7 @@ async def leaderboard_page(user_id: str):
         for user in data:
             rank = user["rank"]
             name = user["name"]
-            minutes = user["total_minutes"]
+            total_seconds = user["total_minutes"]
             color = user["color"]
             crown = " 👑" if rank == 1 else ""
 
@@ -847,7 +847,7 @@ async def leaderboard_page(user_id: str):
                     name_label.classes("rank1-animate")
 
                 # this is the last colum on the right, gonna show the minutes
-                ui.label(format_minutes(minutes)).classes(
+                ui.label(format_seconds(total_seconds)).classes(
                     "text-gray-200 text-lg font-semibold"
                 )
 
@@ -867,6 +867,11 @@ async def leaderboard_page(user_id: str):
 
 
 
+
+
+
+#--------------------------------------------------------------------------------------------
+#  WORK ON ALL OF THIS  
 @ui.page("/friends_page/{user_id}")
 async def friends_page(user_id: str):
     ui.label("Friendship Page").classes("text-4xl font-bold text-blue-300 mx-auto block mb-10")
@@ -890,8 +895,10 @@ async def friends_page(user_id: str):
         friend_id = resp.json()["user"]["id"]
 
 
-        my_id = app.storage.user["user_id"]
-        token = app.storage.user["auth_token"]
+        token = app.storage.user.get("auth_token")
+        if not token:
+            ui.notify("Missing auth token")
+            return
 
         payload = {
             "token": {"jwt": token},
@@ -899,12 +906,12 @@ async def friends_page(user_id: str):
         }
 
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
-            send = await client.post(f"/v2/users/{my_id}/friend-requests/", json=payload)
-
-        if send.is_success:
-            ui.notify(f"Friend request sent to {search_name}!")
+            req = await client.post(f"/v2/users/{user_id}/friend-requests/", json=payload)
+        if req.is_success:
+            ui.notify("Friend request sent!")
         else:
-            ui.notify("Failed to send friend request")
+            ui.notify("Failed to send request")
+
     ui.button("SEARCH", on_click=add_friend).classes("mt-2")
 
 
