@@ -21,7 +21,7 @@ async def get_weekly_report(
 
     try:
         user_uuid = uuid.UUID(user_id)
-    except ValueError
+    except ValueError:
         response.status_code = 400
         return {"detail": "Invalid User ID format"}   
 

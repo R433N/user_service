@@ -22,7 +22,7 @@ from src.event_service.weekly_stats_repository import(
     WeeklyStatsRepository, 
     get_weekly_stats_repository
 )
-from src.event_service.weekly_report_routes import router as weekly_report_router
+from src.event_service.weekly_reports_routes import router as weekly_report_router
 
 from .models.friendships import (
     get_friendship_repository,
@@ -904,6 +904,7 @@ async def stop_timer(
     user_id: str,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
 ):
     # this function will stop the time, and increment the total_minutes
 

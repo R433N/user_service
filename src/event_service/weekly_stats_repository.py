@@ -77,7 +77,7 @@ class WeeklyStatsRepository:
         prev_week_start = week_start - timedelta(days=7)
 
         return self.session.query(WeeklyStats).filter(
-            WeeklyStats.user_id == user_id
+            WeeklyStats.user_id == user_id,
             WeeklyStats.week_start == prev_week_start
         ).first() 
 
