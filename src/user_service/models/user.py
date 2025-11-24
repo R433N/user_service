@@ -7,8 +7,6 @@ from sqlalchemy import (
     UUID,
     Integer,
     update,
-    Boolean,
-    DateTime,
 )
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
@@ -17,12 +15,9 @@ from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
 from nicegui import ui
-from user_service.models.enums import SecurityQuestion, QUESTION
-
+from user_service.models.enums import SecurityQuestion
 import sqlalchemy as sa
-
 import uuid
-from datetime import datetime
 
 Base = declarative_base()
 
@@ -297,18 +292,23 @@ class UserRepository:
         if is_password_valid is False:
             return False
         return True
-    
+
+
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
     return UserRepository(db)
 
-def format_minutes(total_minutes: int) -> str:
-    if total_minutes < 60:
-        return f"{total_minutes}m"
-    hours = total_minutes // 60
-    minutes = total_minutes % 60
-    if minutes == 0:
-        return f"{hours}h"
-    return f"{hours}h {minutes}m"
+
+def format_seconds(total_seconds: int) -> str:
+    hours = total_seconds // 3600
+    minutes = (total_seconds % 3600) // 60
+    seconds = total_seconds % 60
+
+    if hours > 0:
+        return f"{hours}h {minutes}m {seconds}s"
+    if minutes > 0:
+        return f"{minutes}m {seconds}s"
+    return f"{seconds}s"
+
 
 # This class is user input. A user inserts their personal information to database
 class UserSchema(BaseModel):

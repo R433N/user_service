@@ -22,8 +22,6 @@ import time
 
 import uuid
 
-# Base = declarative_base()
-
 
 class Token(Base):
     __tablename__ = "token"

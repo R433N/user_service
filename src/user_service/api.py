@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Form, Response, Request, Query
+from fastapi import FastAPI, Depends, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -35,8 +35,9 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.session import StudySession, get_session_repository, SessionRepository
-from unittest.mock import Mock, patch
+from .models.study_session import (
+    StudySession,
+)
 from uuid import UUID
 
 from sqlalchemy.future import select
@@ -44,7 +45,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from shared.database import get_db
 
-# from .models.user import StudySession
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -752,7 +752,7 @@ async def update_profile_picture(
 
 
 @app.post("/v2/users/{user_id}/avatar")
-async def update_profile_picture(
+async def update_authenticated_user_profile_picture(
     user_id: str,
     request: Request,
     response: Response,
@@ -922,22 +922,19 @@ async def stop_timer(
     # actually calculate the time, by getting time - the time it first started in start_timer
     # create a variable that I can subtract from, by grabbing the start time
     start_time = active_sessions.pop(user_id)
-    elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
+    elapsed_seconds = int((datetime.now() - start_time).total_seconds())
 
-    # maybe have a check since it is in minutes, so lets have minnimum one minute of data
-    if elapsed_minutes <= 0:
-        response.status_code = 400
-        return {"detail": "Timer too short, must run for at least one minute"}
 
     # update the user by calling our increment minutes function
-    updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
+    updated_user = user_repo.increment_minutes(user_id, elapsed_seconds)
 
     #To Track Weekly Stats
     weekly_repo.add_minutes_to_week(uuid.UUID(user_id), elapsed_minutes)
     weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
 
     return {
-        "detail": f"Stopped timer for {user.name}. Added {elapsed_minutes} minutes.",
+        "detail": f"Stopped timer for {user.name}. Added {elapsed_seconds} seconds.",
+        "elapsed_minutes": elapsed_seconds,
         "total_minutes": updated_user.total_minutes,
     }
 
@@ -982,6 +979,6 @@ ui.run_with(
     app,
     mount_path="/",
     favicon="👤",
-    title="login",
+    title="StudyQuest",
     storage_secret="private_key",
 )
