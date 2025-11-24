@@ -1,4 +1,3 @@
-from datetime import datetime
 import uuid
 from shared.database import get_db
 from fastapi import Depends
@@ -26,7 +25,7 @@ class StudySession(Base):
     start_time = Column(DateTime, nullable=False)
     end_time = Column(DateTime, nullable=False)
     status = Column(Integer, nullable=False)
-    created_time = Column(Integer, nullable=False)
+    created_time = Column(DateTime, nullable=False)
 
 
 class StudySessionRepository:

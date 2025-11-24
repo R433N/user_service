@@ -6,6 +6,7 @@ import random
 import os
 import asyncio
 from authlib.jose import jwt
+from user_service.models.events import dispatcher
 
 import httpx
 from dotenv import load_dotenv
@@ -24,7 +25,8 @@ from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
 logger = logging.getLogger("uvicorn.error")
-BASE_URL = "http://127.0.0.1:8000"
+load_dotenv()
+BASE_URL = os.getenv("BASE_URL")
 verified_user = None
 private_key = None
 
@@ -446,33 +448,6 @@ async def user_main_index(
     except Exception as e:
         print(e)
 
-    async def start_timer(user):
-        try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
-            if resp.is_success:
-                ui.notify("Start started")
-            else:
-                ui.notify("Fail")
-        except Exception as e:
-            ui.notify(e)
-
-    async def stop_timer(user):
-        try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
-            if resp.is_success:
-                ui.notify("timer stoped")
-                data = resp.json()
-                added_seconds = data.get("elapsed_minutes") #SECONDS
-                total_seconds = data.get("total_minutes")   #SECONDS
-                msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
-                ui.notify(msg)
-            else:
-                ui.notify("Fail")
-        except Exception as e:
-            ui.notify(e)
-
     async def log_out():
         token = app.storage.user["auth_token"]
         payload = {"jwt": token}
@@ -493,24 +468,18 @@ async def user_main_index(
         ui.navigate.to("/")
 
     with ui.card().classes("mx-auto"):
-        ui.label("Timer").classes("text-xl font-bold")
-        ui.button(
-            "Start Timer",
-            on_click=lambda: start_timer(user),
-            icon="lock_reset",
-        )
-        ui.button(
-            "End Timer",
-            on_click=lambda: stop_timer(user),
-        )
         user_id = str(user.id)
         ui.button(
             "User Account",
             on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
         )
         ui.button("Log Out", on_click=lambda: log_out())
-        ui.button("Leaderboard", on_click=lambda: ui.navigate.to(f"/leaderboard/{user_id}"))
-        ui.button("Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}"))
+        ui.button(
+            "Leaderboard", on_click=lambda: ui.navigate.to(f"/leaderboard/{user_id}")
+        )
+        ui.button(
+            "Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}")
+        )
 
         # writing for issue (privroom)
 
@@ -568,6 +537,12 @@ async def user_main_index(
         )
         room_data["participants"][user_id] = user.name
         app.storage.general["rooms"] = rooms
+        dispatcher.dispatch(
+            "room_joined",
+            room_code,
+            user_id,
+            user_name=user.name,
+        )
 
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
@@ -607,6 +582,39 @@ async def room_page_index(
         ui.navigate.to("/")
         return
 
+    async def start_timer(user):
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
+            if resp.is_success:
+                dispatcher.dispatch("timer_started", user_id)
+                ui.notify("Start started")
+            else:
+                ui.notify("Fail")
+        except Exception as e:
+            ui.notify(e)
+
+    async def stop_timer(user):
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
+            if resp.is_success:
+                data = resp.json()
+                added_seconds = data.get("elapsed_minutes")  # SECONDS
+                total_seconds = data.get("total_minutes")  # SECONDS
+                dispatcher.dispatch(
+                    "timer_stopped",
+                    user_id,
+                    added_minutes=added_seconds,
+                    total_minutes=total_seconds,
+                )
+                msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
+                ui.notify(msg)
+            else:
+                ui.notify("Fail")
+        except Exception as e:
+            ui.notify(e)
+
     # --- Initial Room Load ---
     try:
         user = await user_repo.get_by_user_id(user_id)  # noqa: F841
@@ -619,16 +627,29 @@ async def room_page_index(
         room_data = rooms[room_code]
 
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        duration = room_data.get("duration_time", 30)
+        # duration = room_data.get("duration_time", 30)
 
     except Exception as e:
         logger.error(f"Error loading room page: {e}")
         ui.notify("An error occurred. Returning to login.")
         ui.navigate.to("/")
         return
-    ui.button("Back to Main Page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"))
+    ui.button(
+        "Back to Main Page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
     # ui for host primarily
+    with ui.card().classes("mx-auto"):
+        ui.label("Timer").classes("text-xl font-bold")
+        ui.button(
+            "Start Timer",
+            on_click=lambda: start_timer(user),
+            icon="lock_reset",
+        )
+        ui.button(
+            "End Timer",
+            on_click=lambda: stop_timer(user),
+        )
     if is_host:
         ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
     if not is_host:
@@ -638,7 +659,9 @@ async def room_page_index(
         ui.label("participants:").classes("text-lg font-bold")
     for participant in room_data["participants"].values():
         ui.label(f"- {participant}").classes("text-md")
-    # ui.link("Back to user page", f"/user_main/{user_id}")
+    ui.button(
+        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
 @ui.page("/user_account/{user_id}")
@@ -684,6 +707,9 @@ async def manage_user_account_index(
         ui.button(
             "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
         )
+    ui.button(
+        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
 @ui.page("/user_update/{user_id}")
@@ -696,7 +722,7 @@ async def user_update_index(
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
 
-    verify_authenticated_token(user_id, request, token_repo)
+    # verify_authenticated_token(user_id, request, token_repo)
 
     async def update_user():
         payload = {
@@ -755,6 +781,9 @@ async def user_update_index(
         ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
             "accept=.png,.jpg,.jpeg"
         ).classes("max-w-full")
+    ui.button(
+        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
 @ui.page("/leaderboard/{user_id}")
@@ -863,18 +892,18 @@ async def leaderboard_page(user_id: str):
         ui.label("🥉 Bronze = Rank 3")
         ui.label("⬜ White = Everyone else")
 
-    ui.button("Back to Main Page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"))
+    ui.button(
+        "Back to Main Page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
+    )
 
 
-
-
-
-
-#--------------------------------------------------------------------------------------------
-#  WORK ON ALL OF THIS  
+# --------------------------------------------------------------------------------------------
+#  WORK ON ALL OF THIS
 @ui.page("/friends_page/{user_id}")
 async def friends_page(user_id: str):
-    ui.label("Friendship Page").classes("text-4xl font-bold text-blue-300 mx-auto block mb-10")
+    ui.label("Friendship Page").classes(
+        "text-4xl font-bold text-blue-300 mx-auto block mb-10"
+    )
 
     ui.label("Add a Friend (By Name)").classes("text-xl font-bold")
     name_input = ui.input(label="Search user by name")
@@ -894,19 +923,17 @@ async def friends_page(user_id: str):
 
         friend_id = resp.json()["user"]["id"]
 
-
         token = app.storage.user.get("auth_token")
         if not token:
             ui.notify("Missing auth token")
             return
 
-        payload = {
-            "token": {"jwt": token},
-            "request": {"to": friend_id}
-        }
+        payload = {"token": {"jwt": token}, "request": {"to": friend_id}}
 
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
-            req = await client.post(f"/v2/users/{user_id}/friend-requests/", json=payload)
+            req = await client.post(
+                f"/v2/users/{user_id}/friend-requests/", json=payload
+            )
         if req.is_success:
             ui.notify("Friend request sent!")
         else:
@@ -914,9 +941,9 @@ async def friends_page(user_id: str):
 
     ui.button("SEARCH", on_click=add_friend).classes("mt-2")
 
-
     ui.label("Delete a Friend (By Name)").classes("text-xl font-bold")
     delete_input = ui.input("Enter friend's name").classes("w-64")
+
     async def delete_friend_by_name():
         friend_name = delete_input.value.strip()
         if not friend_name:
@@ -944,11 +971,8 @@ async def friends_page(user_id: str):
 
     ui.button("DELETE FRIEND", on_click=delete_friend_by_name).classes("mt-2")
 
-
-
     ui.label("Friend Requests (Accept/Decline)").classes("text-xl font-bold")
     requests_area = ui.column().classes("mt-2")
-
 
     async def load_friend_requests():
         requests_area.clear()
@@ -958,11 +982,9 @@ async def friends_page(user_id: str):
             ui.notify("Missing auth token")
             return
 
-       
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
             resp = await client.get(
-                f"/v2/users/{user_id}/friend-requests/",
-                params={"q": "incoming"}
+                f"/v2/users/{user_id}/friend-requests/", params={"q": "incoming"}
             )
 
         # No requests
@@ -988,8 +1010,7 @@ async def friends_page(user_id: str):
                     payload = {"jwt": token, "action": "accept"}
                     async with httpx.AsyncClient(base_url=BASE_URL) as client:
                         r = await client.put(
-                            f"/v2/users/{user_id}/friend-requests/{oid}",
-                            json=payload
+                            f"/v2/users/{user_id}/friend-requests/{oid}", json=payload
                         )
                     if r.is_success:
                         ui.notify(f"Accepted {oname}")
@@ -1001,8 +1022,7 @@ async def friends_page(user_id: str):
                     payload = {"jwt": token, "action": "reject"}
                     async with httpx.AsyncClient(base_url=BASE_URL) as client:
                         r = await client.put(
-                            f"/v2/users/{user_id}/friend-requests/{oid}",
-                            json=payload
+                            f"/v2/users/{user_id}/friend-requests/{oid}", json=payload
                         )
                     if r.is_success:
                         ui.notify(f"Declined {oname}")
@@ -1013,11 +1033,7 @@ async def friends_page(user_id: str):
                 ui.button("Accept", on_click=accept).classes("bg-green-500 text-white")
                 ui.button("Decline", on_click=decline).classes("bg-red-500 text-white")
 
-
     await load_friend_requests()
-
-
-
 
     ui.label("Friends List").classes("text-xl font-bold")
     friends_area = ui.column().classes("mt-2")
@@ -1046,11 +1062,12 @@ async def friends_page(user_id: str):
             name = friend.get("name", "Unknown")
             with friends_area:
                 ui.label(f"• {name}").classes("text-lg")
-                
 
     await load_friends()
 
-
-
     returnpage_design = "bg-purple-500 text-white rounded-full"
-    ui.button("Back to Main Page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),color=None,).classes(returnpage_design)
+    ui.button(
+        "Back to Main Page",
+        on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+        color=None,
+    ).classes(returnpage_design)

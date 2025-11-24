@@ -31,7 +31,8 @@ dependencies = [
     "python-decouple>=3.8",
     "PyJWT>=2.8.0",
     "tzdata>=2025.2",
-    "pillow>=10.0.0"
+    "pillow>=10.0.0",
+    "pyee>=13.0.0"
 ]
 
 [build-system]
