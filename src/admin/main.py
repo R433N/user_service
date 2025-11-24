@@ -588,7 +588,7 @@ async def room_page_index(
                 resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
             if resp.is_success:
                 dispatcher.dispatch("timer_started", user_id)
-                ui.notify("Start started")
+                ui.notify("Started Timer")
             else:
                 ui.notify("Fail")
         except Exception as e:
@@ -611,7 +611,7 @@ async def room_page_index(
                 msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
                 ui.notify(msg)
             else:
-                ui.notify("Fail")
+                ui.notify("No Timer to End. Please Start a Timer.")
         except Exception as e:
             ui.notify(e)
 
@@ -920,8 +920,13 @@ async def friends_page(user_id: str):
         if not resp.is_success:
             ui.notify("User not found")
             return
+        
+        data = resp.json()
+        if "user" not in data:
+            ui.notify("User does not exist")
+            return
 
-        friend_id = resp.json()["user"]["id"]
+        friend_id = data["user"]["id"]
 
         token = app.storage.user.get("auth_token")
         if not token:
@@ -941,6 +946,9 @@ async def friends_page(user_id: str):
 
     ui.button("SEARCH", on_click=add_friend).classes("mt-2")
 
+
+
+
     ui.label("Delete a Friend (By Name)").classes("text-xl font-bold")
     delete_input = ui.input("Enter friend's name").classes("w-64")
 
@@ -958,7 +966,8 @@ async def friends_page(user_id: str):
         payload = {"jwt": token}
 
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
-            resp = await client.delete(
+            resp = await client.request(
+                "DELETE",
                 f"/v2/users/{user_id}/friends/by-name/{friend_name}",
                 json=payload,
             )
@@ -966,10 +975,14 @@ async def friends_page(user_id: str):
         if resp.is_success:
             ui.notify(f"Removed {friend_name} from your friends.")
             delete_input.value = ""  # Clear input
+            await load_friends()
         else:
             ui.notify(f"Could not delete {friend_name}.")
 
     ui.button("DELETE FRIEND", on_click=delete_friend_by_name).classes("mt-2")
+
+
+
 
     ui.label("Friend Requests (Accept/Decline)").classes("text-xl font-bold")
     requests_area = ui.column().classes("mt-2")
@@ -1000,38 +1013,53 @@ async def friends_page(user_id: str):
         requests = resp.json().get("friend_requests", [])
 
         for req in requests:
-            other_id = req["other_id"]
-            other_name = req["other_name"]
+            request_id = req["id"]
+            sender_id = req["from"]
+            #reciever_id = req["to"]
 
-            with requests_area.row().classes("items-center gap-4"):
-                ui.label(f"{other_name} sent you a request")
+            # lets return who sent a friend request, since its ids, we need to grab the real name
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                u = await client.get(f"/v2/users/{sender_id}")
+            sender_name = u.json().get("user", {}).get("name", "Unknown")
 
-                async def accept(oid=other_id, oname=other_name):
-                    payload = {"jwt": token, "action": "accept"}
-                    async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                        r = await client.put(
-                            f"/v2/users/{user_id}/friend-requests/{oid}", json=payload
-                        )
-                    if r.is_success:
-                        ui.notify(f"Accepted {oname}")
-                        await load_friend_requests()
-                    else:
-                        ui.notify("Error accepting")
+            with requests_area:
+                with ui.row().classes("items-center gap-4"):
+                    ui.label(f"{sender_name} sent you a request")
 
-                async def decline(oid=other_id, oname=other_name):
-                    payload = {"jwt": token, "action": "reject"}
-                    async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                        r = await client.put(
-                            f"/v2/users/{user_id}/friend-requests/{oid}", json=payload
-                        )
-                    if r.is_success:
-                        ui.notify(f"Declined {oname}")
-                        await load_friend_requests()
-                    else:
-                        ui.notify("Error declining")
+                    async def accept(id=request_id, sid=sender_id, sname=sender_name):
+                        payload = {
+                            "token": { "jwt": token },
+                            "body": {"action": "accept"},
+                        }
+                        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                            r = await client.put(
+                                f"/v2/users/{user_id}/friend-requests/{sid}", json=payload
+                            )
+                        if r.is_success:
+                            ui.notify(f"Accepted {sname}")
+                            await load_friend_requests()
+                            await load_friends()
+                        else:
+                            ui.notify("Error accepting")
 
-                ui.button("Accept", on_click=accept).classes("bg-green-500 text-white")
-                ui.button("Decline", on_click=decline).classes("bg-red-500 text-white")
+                    async def decline(rid=request_id, sid=sender_id, sname=sender_name):
+                        payload = {
+                            "token": { "jwt": token },
+                            "body": {"action": "reject"},
+                        }
+                        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                            r = await client.put(
+                                f"/v2/users/{user_id}/friend-requests/{sid}", json=payload
+                            )
+                        if r.is_success:
+                            ui.notify(f"Declined {sname}")
+                            await load_friend_requests()
+                            await load_friends()
+                        else:
+                            ui.notify("Error declining")
+
+                    ui.button("Accept", on_click=accept).classes("bg-green-500 text-white")
+                    ui.button("Decline", on_click=decline).classes("bg-red-500 text-white")
 
     await load_friend_requests()
 
