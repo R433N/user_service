@@ -26,7 +26,7 @@ class StudySession(Base):
     start_time = Column(DateTime, nullable=False)
     end_time = Column(DateTime, nullable=False)
     status = Column(Integer, nullable=False)
-    created_time = Column(Integer, nullable=False)
+    created_time = Column(DateTime, nullable=False)
 
 
 class StudySessionRepository:
