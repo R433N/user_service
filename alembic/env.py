@@ -11,7 +11,7 @@ from alembic import context
 
 from user_service.models.token import Token
 from user_service.models.friendships import Friendship
-from user_service.models.session import StudySession
+from user_service.models.study_session import StudySession
 from src.event_service.weekly_stats_model import WeeklyStats
 
 
