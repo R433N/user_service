@@ -25,36 +25,46 @@ async def get_weekly_report(
         response.status_code = 400
         return {"detail": "Invalid User ID format"}   
 
+    # Verify user exists
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         response.status_code = 400
         return {"detail": "User does not exists"}   
 
+    # Get current week stats
     current_week = weekly_repo.get_or_create_currentweek(user_uuid)
+
+    # Get previous week stats
     previous_week = weekly_repo.get_previous_week(user_uuid)
 
+    # Calculate current leaderboard rank
     all_users = user_repo.get_leaderboard()
     current_rank = next((idx + 1 for idx, u in enumerate(all_users) if str(u.id) == user_id), len(all_users))
 
     weekly_repo.update_rank(user_uuid, current_rank)
 
+    # Calculate completion rate for current week
     completion_rate = 0.0
     if current_week.total_sessions > 0:
         completion_rate = (current_week.completed_sessions / current_week.total_sessions) * 100
 
+    # Calculate completion rate for previous week
     previous_completion_rate = 0.0
     if previous_week and previous_week.total_sessions > 0: 
         previous_completion_rate = (previous_week.completed_sessions / previous_week.total_sessions) * 100
 
+    # Calculate comparisons
     previous_minutes = previous_week.total_minutes if previous_week else 0
     current_minutes = current_week.total_minutes
-    minutes_diff = current_minutes - previous_minutes
+    minutes_difference = current_minutes - previous_minutes
 
+    # Calculate percent change
     if previous_minutes > 0:
         percent_change = (minutes_difference / previous_minutes) * 100
     else:
         percent_change = 100.0 if current_minutes > 0 else 0.0
 
+    # Rank comparison (lower rank number = better)
     previous_rank = previous_week.rank if previous_week else None
     rank_change = (
         previous_rank - current_rank
@@ -107,15 +117,28 @@ async def get_weekly_report(
     }       
 
 @router.get("/{user_id}/weekly-history")
-async def get_weekly_history(
+#Get user's weekly stats history (last N weeks)
+async def get_weekly_history(    
     user_id: str,
     response: Response,
     limit: int = 10,
     user_repo: UserRepository = Depends(get_user_repository),
     weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
 ):
+    # Validate and convert user_id to UUID
+    try:
+        user_uuid = uuid.UUID(user_id)
+    except ValueError:
+        response.status_code = 400
+        return {"detail": "Invalid User ID format"}
+    
+    # Verify user exists
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": "User not found"}
 
-    history = wekly_repo.get_user_history(user_uuid, limit)
+    history = weekly_repo.get_user_history(user_uuid, limit)
 
     return {
         "user_id": user_id,
