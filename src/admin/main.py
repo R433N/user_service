@@ -514,6 +514,7 @@ async def user_main_index(
                 "start_time": None,
                 "duration_time": 30,
                 "study_session_status": 0,
+                "remaining_seconds": 60 * 30,
             }
             app.storage.general["rooms"] = rooms
             room_id = room_repo.create_room(user_id, room_code, project_name)
@@ -577,23 +578,45 @@ async def room_page_index(
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
-    room_repo: RoomRepository = Depends(get_room_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     # try:
     #     verify_authenticated_token(user_id, request, token_repo)
     # except Exception as e:
     #     print(e)
+    rooms = app.storage.general.get("rooms", {})
+
+    user_num = len(rooms[room_code]["participants"])
 
     # Authentication Check
-    token = await token_repo.get_token_by_user_id(user_id)
-    is_token_valid = token_repo.use_token(token, request.client.host, True)
-    if is_token_valid is not None:
-        ui.notify("Unauthorized user or session expired.")
-        ui.navigate.to("/")
+    # token = await token_repo.get_token_by_user_id(user_id)
+    # is_token_valid = token_repo.use_token(token, request.client.host, True)
+    # if is_token_valid is not None:
+    #     ui.notify("Unauthorized user or session expired.")
+    #     ui.navigate.to("/")
+    #     return
+
+    def tick():
+        nonlocal remaining_seconds, timer
+        rooms = app.storage.general.get("rooms", {})
+        remaining_seconds = rooms[room_code]["remaining_seconds"]
+        status = rooms[room_code]["study_session_status"]
+        if status == 0:
+            return
+        if status == 1:
+            if remaining_seconds <= 0:
+                timer.active = False
+                ui.notify("Time is up!")
+                return
+            ui.notify("Timer stopped")
+            remaining_seconds -= 1
+            rooms[room_code]["remaining_seconds"] = remaining_seconds
+            show_ui.refresh()
+
         return
 
     def state_time():
+        # ui.notify("hh")
         rooms = app.storage.general.get("rooms", {})
         if room_code not in rooms:
             ui.notify("Room not found or has been ended.")
@@ -602,71 +625,92 @@ async def room_page_index(
 
         status = rooms[room_code]["study_session_status"]
         if status == 1:
-            ui.notify("hello")
-        return
+            # ui.timer(1.0, lambda: tick(), active=False)
+            # label = ui.label()
+            # ui.timer(1.0, lambda: label.set_text(f"{datetime.now():%X}"))
+            # ui.notify("hello")
+            tick()
+        # ui.notify("world")
+        # if user_num != len(rooms[room_code]["participants"]):
+        #     user_num = len(rooms[room_code]["participants"])
+        #     reload_page()
+        # show_ui.refresh()
 
-    ui.timer(1, state_time)
+    ui.timer(1, state_time, active=True)
+
+    ui.button("Reload", on_click=lambda: show_ui.refresh())
+
+    # ui.timer(1, reload_page, active=True)
+    # ui.timer(1, tick(), active=True)
 
     async def start_timer(user):
-        nonlocal remaining_seconds, timer
+        nonlocal remaining_seconds
         try:
             if uuid.UUID(user_id) != user.id:
                 ui.notify("You are not the host")
-                start_button.disable()
+                # start_button.disable()
                 return
 
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
-            if resp.is_success:
-                app.storage.user
-                remaining_seconds = duration_minutes * 60
-                time_label.text = format_time(remaining_seconds)
+            # async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            #     resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
+            # if resp.is_success:
+            app.storage.user
+            remaining_seconds = duration_minutes * 60
+            # ui.timer(1, tick, active=False)
 
-                rooms = app.storage.general.get("rooms", {})
-                if room_code not in rooms:
-                    ui.notify("Room not found or has been ended.")
-                    ui.navigate.to("/")
-                    return
+            rooms = app.storage.general.get("rooms", {})
+            if room_code not in rooms:
+                ui.notify("Room not found or has been ended.")
+                ui.navigate.to("/")
+                return
 
-                rooms[room_code]["study_session_status"] = 1
+            rooms[room_code]["study_session_status"] = 1
 
-                dispatcher.dispatch("timer_started", user_id)
-                ui.notify("This is an in-app notification!")
+            dispatcher.dispatch("timer_started", user_id)
+            ui.notify("This is an in-app notification!")
 
-            else:
-                ui.notify("Fail")
+            # else:
+            #     ui.notify("Fail")
         except Exception as e:
             ui.notify(e)
 
     async def stop_timer(user):
         try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
-            if resp.is_success:
-                data = resp.json()
-                added_seconds = data.get("elapsed_minutes")  # SECONDS
-                total_seconds = data.get("total_minutes")  # SECONDS
-                timer.active = False
+            # async with httpx.AsyncClient(base_url=BASE_URL) as client:
+            #     resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
+            # if resp.is_success:
+            # data = resp.json()
+            # added_seconds = data.get("elapsed_minutes")  # SECONDS
+            # total_seconds = data.get("total_minutes")  # SECONDS
 
-                dispatcher.dispatch(
-                    "timer_stopped",
-                    user_id,
-                    added_minutes=added_seconds,
-                    total_minutes=total_seconds,
-                )
+            # dispatcher.dispatch(
+            #     "timer_stopped",
+            #     user_id,
+            #     added_minutes=added_seconds,
+            #     total_minutes=total_seconds,
+            # )
 
-                rooms = app.storage.general.get("rooms", {})
-                if room_code not in rooms:
-                    ui.notify("Room not found or has been ended.")
-                    ui.navigate.to("/")
-                    return
+            rooms = app.storage.general.get("rooms", {})
+            if room_code not in rooms:
+                ui.notify("Room not found or has been ended.")
+                ui.navigate.to("/")
+                return
 
-                rooms[room_code]["study_session_status"] = 0
-
-                msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
-                ui.notify(msg)
+            # rooms[room_code]["study_session_status"] = 0
+            room = rooms[room_code]
+            is_host_now = room["host_id"] == str(user.id)
+            if is_host_now:
+                room["study_session_status"] = 0
+                if timer is not None:
+                    timer.active = False
             else:
-                ui.notify("No Timer to End. Please Start a Timer.")
+                if timer is not None:
+                    timer.active = False
+
+            # msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
+            # ui.notify(msg)
+            # else:
+            #     ui.notify("No Timer to End. Please Start a Timer.")
         except Exception as e:
             ui.notify(e)
 
@@ -680,64 +724,70 @@ async def room_page_index(
             return
 
         room_data = rooms[room_code]
-        status = room_data["study_session_status"]
+        # status = room_data["study_session_status"]
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        duration_minutes = room_data.get("duration_time", 30)
+        duration_minutes = room_data.get("duration_time", 60)
+
         remaining_seconds = duration_minutes * 60
 
         def format_time(seconds: int) -> str:
             m, s = divmod(seconds, 60)
             return f"{m:02d}:{s:02d}"
 
-        def tick():
-            nonlocal remaining_seconds, timer
-            if remaining_seconds <= 0:
-                timer.active = False
-                ui.notify("Time is up!")
-                return
-            remaining_seconds -= 1
-            time_label.text = format_time(remaining_seconds)
-
-        if status == 1:
+        if rooms[room_code]["study_session_status"] == 1:
             timer.active = True
-            timer = ui.timer(1.0, tick, active=False)
+        timer = ui.timer(1.0, tick, active=False)
+
     except Exception as e:
         logger.error(f"Error loading room page: {e}")
         ui.notify("An error occurred. Returning to login.")
         ui.navigate.to("/")
         return
 
-    # ui for host primarily
-    with ui.card().classes("mx-auto"):
-        ui.label("Timer").classes("text-xl font-bold")
-        time_label = ui.label(format_time(remaining_seconds)).classes(
-            "text-4xl font-mono text-center my-4"
-        )
-        start_button = ui.button(
-            "Start Timer",
-            on_click=lambda: start_timer(user),
-            icon="lock_reset",
-        )
-        ui.button(
-            "End Timer",
-            on_click=lambda: stop_timer(user),
-        )
-    if is_host:
-        ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
-    if not is_host:
-        ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
-        ui.html("<p>You are a participant in this room.</p>", sanitize=False)
-        ui.label("Waiting for the host to start the timer...").classes("text-lg")
-        ui.label("participants:").classes("text-lg font-bold")
-    for participant in room_data["participants"].values():
-        ui.label(f"- {participant}").classes("text-md")
-    returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
-    with ui.column().classes("gap-2 items-center"):
-        ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-            color=None,
-        ).classes(returnpage_design)
+    @ui.refreshable
+    def show_ui():
+        # ui for host primarily
+        with ui.card().classes("mx-auto"):
+            ui.label("Timer").classes("text-xl font-bold")
+            rooms = app.storage.general.get("rooms", {})
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            time_label = ui.label(format_time(remaining_seconds)).classes(
+                "text-4xl font-mono text-center my-4"
+            )
+            time_label.text = format_time(remaining_seconds)
+
+            # start_button = ui.button(
+            #     "Start Timer",
+            #     on_click=lambda: start_timer(user),
+            #     icon="lock_reset",
+            # )
+            ui.button(
+                "End Timer",
+                on_click=lambda: stop_timer(user),
+            )
+        if is_host == True:
+            ui.button(
+                "Start Timer",
+                on_click=lambda: start_timer(user),
+                icon="lock_reset",
+            )
+            ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
+        if not is_host:
+            ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
+            ui.html("<p>You are a participant in this room.</p>", sanitize=False)
+            ui.label("Waiting for the host to start the timer...").classes("text-lg")
+            ui.label("participants:").classes("text-lg font-bold")
+        for participant in room_data["participants"].values():
+            ui.label(f"- {participant}").classes("text-md")
+        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+        with ui.column().classes("gap-2 items-center"):
+            ui.button(
+                "Back to Main Page",
+                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                color=None,
+            ).classes(returnpage_design)
+
+    show_ui()
 
 
 @ui.page("/user_account/{user_id}")
