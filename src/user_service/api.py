@@ -923,10 +923,17 @@ async def stop_timer(
     # create a variable that I can subtract from, by grabbing the start time
     start_time = active_sessions.pop(user_id)
     elapsed_seconds = int((datetime.now() - start_time).total_seconds())
+    elapsed_minutes = int (elapsed_seconds / 60)
 
+    if elapsed_minutes < 1:
+        response.status_code = 400
+        return 
+        {
+            "detail": f"Timer too short. Ran for {elapsed_seconds} seconds, need at least 60 seconds (1 minute)."
+        }
 
     # update the user by calling our increment minutes function
-    updated_user = user_repo.increment_minutes(user_id, elapsed_seconds)
+    updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
 
     #To Track Weekly Stats
     weekly_repo.add_minutes_to_week(uuid.UUID(user_id), elapsed_minutes)
@@ -934,7 +941,7 @@ async def stop_timer(
 
     return {
         "detail": f"Stopped timer for {user.name}. Added {elapsed_seconds} seconds.",
-        "elapsed_minutes": elapsed_seconds,
+        "elapsed_minutes": elapsed_minutes,
         "total_minutes": updated_user.total_minutes,
     }
 
