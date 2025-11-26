@@ -40,7 +40,7 @@ from .models.study_session import (
 )
 from uuid import UUID
 
-from sqlalchemy.future import select
+# from sqlalchemy.future import select
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from shared.database import get_db
