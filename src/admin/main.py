@@ -704,7 +704,7 @@ async def room_page_index(
                 if timer is not None:
                     timer.active = False
                     ui.notify("Stop Timer")
-                    # study_session_repo.complete_session(user_id, room_code)
+                    study_session_repo.complete_session(user_id, room_id)
         except Exception as e:
             ui.notify(e)
 

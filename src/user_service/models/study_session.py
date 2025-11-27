@@ -84,7 +84,7 @@ class StudySessionRepository:
             return 0
 
     def get_next_session_duration(self, user_id):
-        completed = self.count_completed_sessions(user_id)
+        completed_session_num = self.count_completed_sessions(user_id)
         stmt = (
             select(func.count())
             .select_from(StudySession)
@@ -92,16 +92,19 @@ class StudySessionRepository:
                 StudySession.user_id == user_id,
             )
         )
-        result = self.session.execute(stmt).scalar_one()
+        totoal_session_num = self.session.execute(stmt).scalar_one()
 
-        if completed <= 0:
+        if completed_session_num <= 0:
             return base_time
 
-        if completed >= result:
-            return int(base_time * 1.05)
+        if not completed_session_num or completed_session_num <= 0:
+            return base_time
 
-        ratio = completed / result
-        minutes = int(base_time * ratio)
+        ratio = completed_session_num / totoal_session_num
+
+        scale = 0.5 + ratio
+
+        minutes = int(base_time * scale)
 
         return minutes
 
