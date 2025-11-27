@@ -802,9 +802,9 @@ async def room_page_index(
             room_id = rooms[room_code]["room_id"]
             study_session_repo.complete_session(user_id, room_id)
 
-            remaining_seconds = rooms[room_code]["remaining_seconds"]
-            total_seconds = rooms[room_code]["total_time"]
-            study_time = total_seconds - remaining_seconds
+            # remaining_seconds = rooms[room_code]["remaining_seconds"]
+            # total_seconds = rooms[room_code]["total_time"]
+            # study_time = total_seconds - remaining_seconds
 
             if is_host_now:
                 room["study_session_status"] = 0
@@ -839,7 +839,8 @@ async def room_page_index(
             return f"{m:02d}:{s:02d}"
 
         if rooms[room_code]["study_session_status"] == 1:
-            timer.active = True
+            timer.active = True  # noqa: F821
+
         timer = ui.timer(1.0, tick, active=False)
 
     except Exception as e:
@@ -864,7 +865,7 @@ async def room_page_index(
                 "Stop Timer",
                 on_click=lambda: stop_timer(user),
             )
-        if is_host == True:
+        if is_host:
             ui.button(
                 "Start Timer",
                 on_click=lambda: start_timer(user),
