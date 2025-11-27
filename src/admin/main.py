@@ -177,10 +177,12 @@ def formt_time(dt):
 async def user_sessions_list(
     user_id: str,
     study_session_repo: StudySessionRepository,
+    user_repo: UserRepository,
 ) -> None:
     # session_models = await study_session_repo.list_sessions_by_user(user_id)
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
+    user = await user_repo.get_by_user_id(user_id)
 
     for session, room in pairs:
         status_map = {
@@ -204,7 +206,7 @@ async def user_sessions_list(
             }
         )
 
-    ui.label("My Study Sessions")
+    ui.label(f"{user.name}'s Study Sessions")
 
     columns = [
         {
@@ -291,7 +293,8 @@ async def normal_index(
                 app.storage.user["name"] = user.name
                 app.storage.user["email"] = user.email
 
-                ui.notify("signed in")
+                ui.notify(f"Signed in. Welcome {user.name}!")
+                await asyncio.sleep(1.5)
                 ui.navigate.to(f"/user_main/{str(user.id)}")
             else:
                 ui.notify("Fail")
@@ -678,7 +681,7 @@ async def report_index(
 
     with ui.column().classes("mx-auto"):
         # tailwind
-        await user_sessions_list(user_id, study_session_repo)
+        await user_sessions_list(user_id, study_session_repo, user_repo)
     with ui.column().classes("gap-2 items-center mt-4"):
         ui.button(
             "Back to Main Page",
@@ -782,16 +785,11 @@ async def room_page_index(
                 return
 
             room = rooms[room_code]
-            # ui.notify(remaining_seconds)
             timer.active = False
             is_host_now = room["host_id"] == str(user.id)
             rooms[room_code]["status"][user_id] = 2
             room_id = rooms[room_code]["room_id"]
             study_session_repo.complete_session(user_id, room_id)
-
-            # remaining_seconds = rooms[room_code]["remaining_seconds"]
-            # total_seconds = rooms[room_code]["total_time"]
-            # study_time = total_seconds - remaining_seconds
 
             if is_host_now:
                 room["study_session_status"] = 0
@@ -803,6 +801,12 @@ async def room_page_index(
                     timer.active = False
                     ui.notify("Stop Timer")
                     study_session_repo.complete_session(user_id, room_id)
+
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            total_seconds = rooms[room_code]["total_time"]
+            # In seconds
+            study_time = total_seconds - remaining_seconds
+            user_repo.increment_minutes(user_id, study_time)
         except Exception as e:
             ui.notify(e)
 
@@ -817,9 +821,6 @@ async def room_page_index(
 
         room_data = rooms[room_code]
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        # duration_minutes = room_data.get("duration_time", 60)
-
-        # remaining_seconds = duration_minutes * 60
 
         def format_time(seconds: int) -> str:
             m, s = divmod(seconds, 60)
@@ -909,6 +910,7 @@ async def manage_user_account_index(
             ui.notify("Fail")
 
     with ui.card().classes("mx-auto mt-8"):
+        ui.label(f"{user_name} account page").classes("text-xl font-bold")
         ui.label("Update user").classes("text-xl font-bold")
 
         ui.label("Delete user").classes("text-xl font-bold")
@@ -1071,7 +1073,7 @@ async def leaderboard_page(user_id: str):
         for user in data:
             rank = user["rank"]
             name = user["name"]
-            total_seconds = user["total_minutes"]
+            total_seconds = user["total_seconds"]
             color = user["color"]
             crown = " 👑" if rank == 1 else ""
 
