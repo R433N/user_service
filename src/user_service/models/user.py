@@ -43,7 +43,7 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
-    total_minutes = Column(
+    total_seconds = Column(
         Integer, nullable=False, server_default=sa.text("0"), default=0
     )
     security_question = Column(Integer, nullable=False)
@@ -167,7 +167,7 @@ class UserRepository:
 
     # As the instruction mentions, the system has to find a user by their id, not their name
     async def get_by_user_id(self, id: str) -> User:
-        """Get user by name"""
+        """Get user by id"""
         try:
             user = next((u for u in await self.get_all() if str(u.id) == id), None)
         except Exception as e:
@@ -262,14 +262,14 @@ class UserRepository:
         else:
             return result.id
 
-    def increment_minutes(self, user_id: str, minutes: int):
+    def increment_minutes(self, user_id: str, seconds: int):
         # this is the fuvntion for increasing minutes that i use in Start timer and End Timter
         # It then gets used in leaderboards
         # this gets an error if I make it async
         stmt = (
             update(User)
             .where(User.id == user_id)
-            .values(total_minutes=User.total_minutes + minutes)
+            .values(total_seconds=User.total_seconds + seconds)
             .returning(User)
         )
         result = self.session.execute(stmt)
@@ -280,7 +280,7 @@ class UserRepository:
         # creates a leaderboard endpoint, that has it ranked in descdeing mintues
         # use desc
         # wont work if its async
-        stmt = select(User).order_by(User.total_minutes.desc())
+        stmt = select(User).order_by(User.total_seconds.desc())
         result = self.session.execute(stmt)
         return result.scalars().all()
 

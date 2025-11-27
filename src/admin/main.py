@@ -167,7 +167,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
     table.set_selection("multiple")
 
 
-def formt_time(dt):
+def format_time(dt):
     if not dt:
         return "-"
     return dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -177,10 +177,12 @@ def formt_time(dt):
 async def user_sessions_list(
     user_id: str,
     study_session_repo: StudySessionRepository,
+    user_repo: UserRepository,
 ) -> None:
     # session_models = await study_session_repo.list_sessions_by_user(user_id)
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
+    user = await user_repo.get_by_user_id(user_id)
 
     for session, room in pairs:
         status_map = {
@@ -190,13 +192,25 @@ async def user_sessions_list(
         }
         status_val = getattr(session, "status", 0)
         status_text = status_map.get(status_val, "Unknown")
+        start_dt = getattr(session, "start_time", None)
+        end_dt = getattr(session, "end_time", None)
+
+        if start_dt and end_dt:
+            delta = end_dt - start_dt
+            total_seconds = int(delta.total_seconds())
+
+            total_time_display = format_seconds(total_seconds)
+
+        else:
+            total_seconds = None
 
         rows.append(
             {
                 "id": str(session.id),
                 "status": status_text,
-                "start_time": formt_time(getattr(session, "start_time", None)),
-                "end_time": formt_time(getattr(session, "end_time", None)),
+                "start_time": format_time(getattr(session, "start_time", None)),
+                "end_time": format_time(getattr(session, "end_time", None)),
+                "study_time": total_time_display,
                 "room_code": getattr(
                     room, "session_code", getattr(room, "code", "N/A")
                 ),
@@ -204,7 +218,7 @@ async def user_sessions_list(
             }
         )
 
-    ui.label("My Study Sessions")
+    ui.label(f"{user.name}'s Study Sessions")
 
     columns = [
         {
@@ -236,6 +250,13 @@ async def user_sessions_list(
             "align": "left",
         },
         {
+            "name": "study_time",
+            "label": "Study Time",
+            "field": "study_time",
+            "required": True,
+            "align": "left",
+        },
+        {
             "name": "room_code",
             "label": "Room Code",
             "field": "room_code",
@@ -262,9 +283,13 @@ async def normal_index(
     async def log_in() -> None:
         try:
             user = await user_repo.get_by_email(email.value)
+            if user is None:
+                ui.notify("User does not exisits. Please try again!")
+                return
             if not user.email or not user.password:
                 ui.notify("Empty email or password")
                 return
+
             result = await user_repo.log_in(email=email.value, password=password.value)
             if not result:
                 ui.notify("Invalid password")
@@ -287,7 +312,8 @@ async def normal_index(
                 app.storage.user["name"] = user.name
                 app.storage.user["email"] = user.email
 
-                ui.notify("signed in")
+                ui.notify(f"Signed in. Welcome {user.name}!")
+                await asyncio.sleep(1.5)
                 ui.navigate.to(f"/user_main/{str(user.id)}")
             else:
                 ui.notify("Fail")
@@ -664,8 +690,6 @@ async def user_main_index(
 async def report_index(
     user_id: str,
     user_repo: UserRepository = Depends(get_user_repository),
-    token_repo: TokenRepository = Depends(get_token_repository),
-    room_repo: RoomRepository = Depends(get_room_repository),
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
 ):
     user = await user_repo.get_by_user_id(user_id)
@@ -676,7 +700,7 @@ async def report_index(
 
     with ui.column().classes("mx-auto"):
         # tailwind
-        await user_sessions_list(user_id, study_session_repo)
+        await user_sessions_list(user_id, study_session_repo, user_repo)
     with ui.column().classes("gap-2 items-center mt-4"):
         ui.button(
             "Back to Main Page",
@@ -693,6 +717,7 @@ async def room_page_index(
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
+    room_repo: RoomRepository = Depends(get_room_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
@@ -700,8 +725,6 @@ async def room_page_index(
     except Exception as e:
         print(e)
     rooms = app.storage.general.get("rooms", {})
-
-    # user_num = len(rooms[room_code]["participants"])
 
     # Authentication Check
     # token = await token_repo.get_token_by_user_id(user_id)
@@ -715,8 +738,6 @@ async def room_page_index(
         nonlocal timer
         rooms = app.storage.general.get("rooms", {})
         remaining_seconds = rooms[room_code]["remaining_seconds"]
-        # total_seconds = rooms[room_code]["total_time"]
-        # study_time = total_seconds - remaining_seconds
         status = rooms[room_code]["study_session_status"]
         if status == 0:
             return
@@ -725,11 +746,9 @@ async def room_page_index(
                 timer.active = False
                 ui.notify("Time is up!")
                 return
-            # ui.notify("Timer stopped")
             remaining_seconds -= 1
             rooms[room_code]["remaining_seconds"] = remaining_seconds
             show_ui.refresh()
-
         return
 
     def state_time():
@@ -749,17 +768,12 @@ async def room_page_index(
     ui.button("Reload", on_click=lambda: show_ui.refresh())
 
     async def start_timer(user):
-        # nonlocal remaining_seconds
         try:
             if uuid.UUID(user_id) != user.id:
                 ui.notify("You are not the host")
-                # start_button.disable()
                 return
 
             app.storage.user
-            # remaining_seconds = duration_minutes * 60
-            # ui.timer(1, tick, active=False)
-
             rooms = app.storage.general.get("rooms", {})
             if room_code not in rooms:
                 ui.notify("Room not found or has been ended.")
@@ -768,20 +782,15 @@ async def room_page_index(
 
             rooms[room_code]["study_session_status"] = 1
             participants = rooms[room_code]["participants"]
+            room_id = rooms[room_code]["room_id"]
             for participant_id in participants:
-                study_session_repo.update_status(
-                    participant_id, rooms[room_code]["room_id"], 1
-                )
+                study_session_repo.update_status(participant_id, room_id, 1)
 
                 rooms[room_code]["status"][participant_id] = 1
-
-                # print(participant)
-
+            room_repo.update_start_time(user_id, room_id, 1)
             dispatcher.dispatch("timer_started", user_id)
             ui.notify("Start Timer")
 
-            # else:
-            #     ui.notify("Fail")
         except Exception as e:
             ui.notify(e)
 
@@ -795,16 +804,11 @@ async def room_page_index(
                 return
 
             room = rooms[room_code]
-            # ui.notify(remaining_seconds)
             timer.active = False
             is_host_now = room["host_id"] == str(user.id)
             rooms[room_code]["status"][user_id] = 2
             room_id = rooms[room_code]["room_id"]
             study_session_repo.complete_session(user_id, room_id)
-
-            # remaining_seconds = rooms[room_code]["remaining_seconds"]
-            # total_seconds = rooms[room_code]["total_time"]
-            # study_time = total_seconds - remaining_seconds
 
             if is_host_now:
                 room["study_session_status"] = 0
@@ -816,6 +820,12 @@ async def room_page_index(
                     timer.active = False
                     ui.notify("Stop Timer")
                     study_session_repo.complete_session(user_id, room_id)
+
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            total_seconds = rooms[room_code]["total_time"]
+            # In seconds
+            study_time = total_seconds - remaining_seconds
+            user_repo.increment_minutes(user_id, study_time)
         except Exception as e:
             ui.notify(e)
 
@@ -830,9 +840,6 @@ async def room_page_index(
 
         room_data = rooms[room_code]
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        # duration_minutes = room_data.get("duration_time", 60)
-
-        # remaining_seconds = duration_minutes * 60
 
         def format_time(seconds: int) -> str:
             m, s = divmod(seconds, 60)
@@ -922,6 +929,7 @@ async def manage_user_account_index(
             ui.notify("Fail")
 
     with ui.card().classes("mx-auto mt-8"):
+        ui.label(f"{user_name} account page").classes("text-xl font-bold")
         ui.label("Update user").classes("text-xl font-bold")
 
         ui.label("Delete user").classes("text-xl font-bold")
@@ -1084,7 +1092,7 @@ async def leaderboard_page(user_id: str):
         for user in data:
             rank = user["rank"]
             name = user["name"]
-            total_seconds = user["total_minutes"]
+            total_seconds = user["total_seconds"]
             color = user["color"]
             crown = " 👑" if rank == 1 else ""
 
