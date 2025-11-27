@@ -7,7 +7,6 @@ import random
 import os
 import asyncio
 from authlib.jose import jwt
-from sqlalchemy import update
 from user_service.models.events import dispatcher
 import httpx
 from dotenv import load_dotenv
