@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from datetime import datetime, timezone, timedelta
-from fastapi import FastAPI, Depends, Form, Response, Request, Query
+from fastapi import FastAPI, Depends, Response, Request, Query
 import logging
 from admin.main import ui
 from .models.user import (
@@ -30,16 +30,16 @@ from authlib.jose import jwt
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
-from .models.session import StudySession, get_session_repository, SessionRepository
-from unittest.mock import Mock, patch
+from .models.study_session import (
+    StudySession,
+)
 from uuid import UUID
 
-from sqlalchemy.future import select
+# from sqlalchemy.future import select
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from shared.database import get_db
 
-# from .models.user import StudySession
 
 logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
@@ -746,7 +746,7 @@ async def update_profile_picture(
 
 
 @app.post("/v2/users/{user_id}/avatar")
-async def update_profile_picture(
+async def update_authenticated_user_profile_picture(
     user_id: str,
     request: Request,
     response: Response,
@@ -868,69 +868,6 @@ async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
 active_sessions = {}
 
 
-@app.post("/v2/users/{user_id}/start-timer")
-async def start_timer(
-    user_id: str,
-    response: Response,
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    # starting a study timenr and logging start time
-
-    # check if the user exts by getting by id
-    # if it doesnt exist return error message
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": f"User with ID {user_id} not found"}
-
-    # if the user is in the active sessions thing, then that means timer is created and dont create a new one
-    if user_id in active_sessions:
-        response.status_code = 400
-        return {"detail": f"Timer already running for user {user.name}"}
-
-    # run the session and recored the start time
-    active_sessions[user_id] = datetime.now()
-    return {"detail": f"Started timer for user {user.name}"}
-
-
-@app.post("/v2/users/{user_id}/stop-timer")
-async def stop_timer(
-    user_id: str,
-    response: Response,
-    user_repo: UserRepository = Depends(get_user_repository),
-):
-    # this function will stop the time, and increment the total_minutes
-
-    # check if the user ecists
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        response.status_code = 404
-        return {"detail": f"User with ID {user_id} not found"}
-
-    # check if the user has a timer active in our active_sessions
-    if user_id not in active_sessions:
-        response.status_code = 400
-        return {"detail": f"No active timer found for user {user.name}"}
-
-    # actually calculate the time, by getting time - the time it first started in start_timer
-    # create a variable that I can subtract from, by grabbing the start time
-    start_time = active_sessions.pop(user_id)
-    elapsed_minutes = int((datetime.now() - start_time).total_seconds() / 60)
-
-    # maybe have a check since it is in minutes, so lets have minnimum one minute of data
-    if elapsed_minutes <= 0:
-        response.status_code = 400
-        return {"detail": "Timer too short, must run for at least one minute"}
-
-    # update the user by calling our increment minutes function
-    updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
-
-    return {
-        "detail": f"Stopped timer for {user.name}. Added {elapsed_minutes} minutes.",
-        "total_minutes": updated_user.total_minutes,
-    }
-
-
 @app.get("/v2/leaderboard")
 async def get_leaderboard(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -958,7 +895,7 @@ async def get_leaderboard(
                 "rank": rank,
                 "name": user.name,
                 "email": user.email,
-                "total_minutes": user.total_minutes,
+                "total_seconds": user.total_seconds,
                 "color": leaderboard_color(rank),
                 "is_first": rank == 1,  # this imma use for crown emoji
             }
@@ -971,6 +908,6 @@ ui.run_with(
     app,
     mount_path="/",
     favicon="👤",
-    title="login",
+    title="StudyQuest",
     storage_secret="private_key",
 )

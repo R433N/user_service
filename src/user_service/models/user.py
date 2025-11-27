@@ -7,8 +7,6 @@ from sqlalchemy import (
     UUID,
     Integer,
     update,
-    Boolean,
-    DateTime,
 )
 from sqlalchemy.orm import declarative_base, Session, mapped_column, Mapped
 from fastapi import Depends
@@ -18,11 +16,8 @@ from user_service.password import Password
 import re
 from nicegui import ui
 from user_service.models.enums import SecurityQuestion
-
 import sqlalchemy as sa
-
 import uuid
-from datetime import datetime
 
 Base = declarative_base()
 
@@ -48,7 +43,7 @@ class User(Base):
     email: Mapped[EmailStr] = mapped_column(String, unique=True, primary_key=False)
     password: Mapped[str] = mapped_column(String, primary_key=False)
     tier = Column(Integer, nullable=False, default=1)
-    total_minutes = Column(
+    total_seconds = Column(
         Integer, nullable=False, server_default=sa.text("0"), default=0
     )
     security_question = Column(Integer, nullable=False)
@@ -172,7 +167,7 @@ class UserRepository:
 
     # As the instruction mentions, the system has to find a user by their id, not their name
     async def get_by_user_id(self, id: str) -> User:
-        """Get user by name"""
+        """Get user by id"""
         try:
             user = next((u for u in await self.get_all() if str(u.id) == id), None)
         except Exception as e:
@@ -267,14 +262,14 @@ class UserRepository:
         else:
             return result.id
 
-    def increment_minutes(self, user_id: str, minutes: int):
+    def increment_minutes(self, user_id: str, seconds: int):
         # this is the fuvntion for increasing minutes that i use in Start timer and End Timter
         # It then gets used in leaderboards
         # this gets an error if I make it async
         stmt = (
             update(User)
             .where(User.id == user_id)
-            .values(total_minutes=User.total_minutes + minutes)
+            .values(total_seconds=User.total_seconds + seconds)
             .returning(User)
         )
         result = self.session.execute(stmt)
@@ -285,7 +280,7 @@ class UserRepository:
         # creates a leaderboard endpoint, that has it ranked in descdeing mintues
         # use desc
         # wont work if its async
-        stmt = select(User).order_by(User.total_minutes.desc())
+        stmt = select(User).order_by(User.total_seconds.desc())
         result = self.session.execute(stmt)
         return result.scalars().all()
 
@@ -297,18 +292,23 @@ class UserRepository:
         if is_password_valid is False:
             return False
         return True
-    
+
+
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
     return UserRepository(db)
 
-def format_minutes(total_minutes: int) -> str:
-    if total_minutes < 60:
-        return f"{total_minutes}m"
-    hours = total_minutes // 60
-    minutes = total_minutes % 60
-    if minutes == 0:
-        return f"{hours}h"
-    return f"{hours}h {minutes}m"
+
+def format_seconds(total_seconds: int) -> str:
+    hours = total_seconds // 3600
+    minutes = (total_seconds % 3600) // 60
+    seconds = total_seconds % 60
+
+    if hours > 0:
+        return f"{hours}h {minutes}m {seconds}s"
+    if minutes > 0:
+        return f"{minutes}m {seconds}s"
+    return f"{seconds}s"
+
 
 # This class is user input. A user inserts their personal information to database
 class UserSchema(BaseModel):

@@ -12,7 +12,7 @@ from sqlalchemy import (
 from authlib.jose import jwt
 import os
 from user_service.models.user import Base
-
+from dotenv import load_dotenv
 from fastapi import Depends, Response
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
@@ -21,8 +21,6 @@ from user_service.models.user import User
 import time
 
 import uuid
-
-# Base = declarative_base()
 
 
 class Token(Base):
@@ -40,17 +38,26 @@ class TokenRepository:
         self.session = session
 
     def get_private_key(self):
-        private_key = None
-        key_path = "src/user_service/private_key.pem"
+        # private_key = None
+        # key_path = "src/user_service/private_key.pem"
 
-        if not os.path.exists(key_path):
-            sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
-            os.makedirs(os.path.dirname(key_path), exist_ok=True)
-            with open(key_path, "wb") as f:
-                f.write(sample_key)
-        with open(key_path, "rb") as f:
-            private_key = f.read()
-        return private_key
+        # if not os.path.exists(key_path):
+        #     sample_key = b"-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEAu...test-key...\n-----END PRIVATE KEY-----\n"
+        #     os.makedirs(os.path.dirname(key_path), exist_ok=True)
+        #     with open(key_path, "wb") as f:
+        #         f.write(sample_key)
+        # with open(key_path, "rb") as f:
+        #     private_key = f.read()
+        # return private_key
+        load_dotenv()
+
+        key = os.getenv("private_key")
+        if not key:
+            raise RuntimeError("PRIVATE_KEY environment variable is not set")
+
+        key = key.replace("\\n", "\n")
+
+        return key.encode("utf-8")
 
     # Create a new token and deactivate all previous active tokens
     async def create(self, user_id: uuid, token: str):
@@ -135,7 +142,7 @@ class TokenRepository:
                     return Response(status_code=429)
         except Exception:
             return Response(status_code=401)
-
+        # returning None means succeeded
         return None
 
     async def get_token_by_user_id(self, user_id: str):
