@@ -505,19 +505,21 @@ async def user_main_index(
                 room_code = str(random.randint(1000, 9999))
 
             # create rooms and give host priorities
+            total_time = 60 * study_session_repo.get_next_session_duration(user_id)
+            room_id = room_repo.create_room(user_id, room_code, project_name)
             rooms[room_code] = {
+                "room_id": room_id,
                 "host_id": user_id,
                 "participants": {user_id: user.name},
                 "status": {user_id: 0},
                 "timer_state": "stopped",
                 "start_time": None,
-                "duration_time": 30,
+                "total_time": total_time,
                 "study_session_status": 0,
-                "remaining_seconds": 60
-                * study_session_repo.get_next_session_duration(user_id),
+                "remaining_seconds": total_time,
             }
             app.storage.general["rooms"] = rooms
-            room_id = room_repo.create_room(user_id, room_code, project_name)
+
             study_session_repo.create(
                 user_id,
                 room_id,
@@ -599,9 +601,11 @@ async def room_page_index(
     #     return
 
     def tick():
-        nonlocal remaining_seconds, timer
+        nonlocal timer
         rooms = app.storage.general.get("rooms", {})
         remaining_seconds = rooms[room_code]["remaining_seconds"]
+        # total_seconds = rooms[room_code]["total_time"]
+        # study_time = total_seconds - remaining_seconds
         status = rooms[room_code]["study_session_status"]
         if status == 0:
             return
@@ -634,7 +638,7 @@ async def room_page_index(
     ui.button("Reload", on_click=lambda: show_ui.refresh())
 
     async def start_timer(user):
-        nonlocal remaining_seconds
+        # nonlocal remaining_seconds
         try:
             if uuid.UUID(user_id) != user.id:
                 ui.notify("You are not the host")
@@ -642,7 +646,7 @@ async def room_page_index(
                 return
 
             app.storage.user
-            remaining_seconds = duration_minutes * 60
+            # remaining_seconds = duration_minutes * 60
             # ui.timer(1, tick, active=False)
 
             rooms = app.storage.general.get("rooms", {})
@@ -653,9 +657,13 @@ async def room_page_index(
 
             rooms[room_code]["study_session_status"] = 1
             participants = rooms[room_code]["participants"]
-            for participant in participants:
-                # room_data["participants"][user_id] = user.name
-                rooms[room_code]["status"][participant] = 1
+            for participant_id in participants:
+                study_session_repo.update_status(
+                    participant_id, rooms[room_code]["room_id"], 1
+                )
+
+                rooms[room_code]["status"][participant_id] = 1
+
                 # print(participant)
 
             dispatcher.dispatch("timer_started", user_id)
@@ -669,6 +677,7 @@ async def room_page_index(
     async def stop_timer(user):
         try:
             rooms = app.storage.general.get("rooms", {})
+
             if room_code not in rooms:
                 ui.notify("Room not found or has been ended.")
                 ui.navigate.to("/")
@@ -679,6 +688,13 @@ async def room_page_index(
             timer.active = False
             is_host_now = room["host_id"] == str(user.id)
             rooms[room_code]["status"][user_id] = 2
+            room_id = rooms[room_code]["room_id"]
+            study_session_repo.complete_session(user_id, room_id)
+
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            total_seconds = rooms[room_code]["total_time"]
+            study_time = total_seconds - remaining_seconds
+
             if is_host_now:
                 room["study_session_status"] = 0
                 ui.notify("Stop Timer")
@@ -703,9 +719,9 @@ async def room_page_index(
 
         room_data = rooms[room_code]
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        duration_minutes = room_data.get("duration_time", 60)
+        # duration_minutes = room_data.get("duration_time", 60)
 
-        remaining_seconds = duration_minutes * 60
+        # remaining_seconds = duration_minutes * 60
 
         def format_time(seconds: int) -> str:
             m, s = divmod(seconds, 60)

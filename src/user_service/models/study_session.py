@@ -105,19 +105,36 @@ class StudySessionRepository:
 
         return minutes
 
-    def complete_session(self, user_id):
+    def complete_session(self, user_id, room_id):
         stmt = (
             update(StudySession)
             .where(
                 StudySession.user_id == user_id,
-                StudySession.status == 0,
+                StudySession.room_id == room_id,
+                StudySession.status == 1,
             )
             .values(
                 status=2,
                 end_time=datetime.now(timezone.utc),
             )
         )
-        result = self.session.execute(stmt).scalar_one()
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
+
+    def update_status(self, user_id, room_id, status):
+        stmt = (
+            update(StudySession)
+            .where(
+                StudySession.status == 0,
+                StudySession.user_id == uuid.UUID(user_id),
+                StudySession.room_id == room_id,
+            )
+            .values(status=status, start_time=datetime.now(timezone.utc))
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
 
 
 def get_study_session_repository(
