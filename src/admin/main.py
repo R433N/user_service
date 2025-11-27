@@ -7,10 +7,7 @@ import random
 import os
 import asyncio
 from authlib.jose import jwt
-import tkinter as tk
-from tkinter import *
 from user_service.models.events import dispatcher
-
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
@@ -580,13 +577,13 @@ async def room_page_index(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
-    # try:
-    #     verify_authenticated_token(user_id, request, token_repo)
-    # except Exception as e:
-    #     print(e)
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
     rooms = app.storage.general.get("rooms", {})
 
-    user_num = len(rooms[room_code]["participants"])
+    # user_num = len(rooms[room_code]["participants"])
 
     # Authentication Check
     # token = await token_repo.get_token_by_user_id(user_id)
@@ -608,7 +605,7 @@ async def room_page_index(
                 timer.active = False
                 ui.notify("Time is up!")
                 return
-            ui.notify("Timer stopped")
+            # ui.notify("Timer stopped")
             remaining_seconds -= 1
             rooms[room_code]["remaining_seconds"] = remaining_seconds
             show_ui.refresh()
@@ -616,7 +613,6 @@ async def room_page_index(
         return
 
     def state_time():
-        # ui.notify("hh")
         rooms = app.storage.general.get("rooms", {})
         if room_code not in rooms:
             ui.notify("Room not found or has been ended.")
@@ -625,23 +621,11 @@ async def room_page_index(
 
         status = rooms[room_code]["study_session_status"]
         if status == 1:
-            # ui.timer(1.0, lambda: tick(), active=False)
-            # label = ui.label()
-            # ui.timer(1.0, lambda: label.set_text(f"{datetime.now():%X}"))
-            # ui.notify("hello")
             tick()
-        # ui.notify("world")
-        # if user_num != len(rooms[room_code]["participants"]):
-        #     user_num = len(rooms[room_code]["participants"])
-        #     reload_page()
-        # show_ui.refresh()
 
     ui.timer(1, state_time, active=True)
 
     ui.button("Reload", on_click=lambda: show_ui.refresh())
-
-    # ui.timer(1, reload_page, active=True)
-    # ui.timer(1, tick(), active=True)
 
     async def start_timer(user):
         nonlocal remaining_seconds
@@ -651,9 +635,6 @@ async def room_page_index(
                 # start_button.disable()
                 return
 
-            # async with httpx.AsyncClient(base_url=BASE_URL) as client:
-            #     resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
-            # if resp.is_success:
             app.storage.user
             remaining_seconds = duration_minutes * 60
             # ui.timer(1, tick, active=False)
@@ -667,7 +648,7 @@ async def room_page_index(
             rooms[room_code]["study_session_status"] = 1
 
             dispatcher.dispatch("timer_started", user_id)
-            ui.notify("This is an in-app notification!")
+            ui.notify("Start Timer")
 
             # else:
             #     ui.notify("Fail")
@@ -676,20 +657,6 @@ async def room_page_index(
 
     async def stop_timer(user):
         try:
-            # async with httpx.AsyncClient(base_url=BASE_URL) as client:
-            #     resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
-            # if resp.is_success:
-            # data = resp.json()
-            # added_seconds = data.get("elapsed_minutes")  # SECONDS
-            # total_seconds = data.get("total_minutes")  # SECONDS
-
-            # dispatcher.dispatch(
-            #     "timer_stopped",
-            #     user_id,
-            #     added_minutes=added_seconds,
-            #     total_minutes=total_seconds,
-            # )
-
             rooms = app.storage.general.get("rooms", {})
             if room_code not in rooms:
                 ui.notify("Room not found or has been ended.")
@@ -701,16 +668,14 @@ async def room_page_index(
             is_host_now = room["host_id"] == str(user.id)
             if is_host_now:
                 room["study_session_status"] = 0
+                ui.notify("Stop Timer")
                 if timer is not None:
                     timer.active = False
             else:
                 if timer is not None:
                     timer.active = False
+                    ui.notify("Stop Timer")
 
-            # msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
-            # ui.notify(msg)
-            # else:
-            #     ui.notify("No Timer to End. Please Start a Timer.")
         except Exception as e:
             ui.notify(e)
 
@@ -724,7 +689,6 @@ async def room_page_index(
             return
 
         room_data = rooms[room_code]
-        # status = room_data["study_session_status"]
         is_host = room_data["host_id"] == user_id  # noqa: F841
         duration_minutes = room_data.get("duration_time", 60)
 
@@ -756,11 +720,6 @@ async def room_page_index(
             )
             time_label.text = format_time(remaining_seconds)
 
-            # start_button = ui.button(
-            #     "Start Timer",
-            #     on_click=lambda: start_timer(user),
-            #     icon="lock_reset",
-            # )
             ui.button(
                 "End Timer",
                 on_click=lambda: stop_timer(user),

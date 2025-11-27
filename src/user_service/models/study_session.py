@@ -5,7 +5,9 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from user_service.models.user import Base
 from sqlalchemy import (
+    func,
     insert,
+    select,
     update,
     Column,
     UUID,
@@ -61,6 +63,18 @@ class StudySessionRepository:
             return result
         except Exception as e:
             print(e)
+
+    def count_completed_sessions(self, user_id):
+        try:
+            stmt = select(func.count(StudySession.status)).where(
+                StudySession.user_id == user_id,
+                StudySession.status == 2,
+            )
+            result = self.session.execute(stmt).scalar_one()
+            return result
+        except Exception as e:
+            print(e)
+            return 0
 
 
 def get_study_session_repository(
