@@ -320,11 +320,11 @@ async def index(
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
-    # try:
-    #     user = await user_repo.get_by_user_id(user_id)
-    #     verify_authenticated_token(user_id, request, token_repo)
-    # except Exception as e:
-    #     print(e)
+    try:
+        user = await user_repo.get_by_user_id(user_id)
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
 
     user = await user_repo.get_by_user_id(user_id)
     if not user:
@@ -570,6 +570,10 @@ async def user_main_index(
         )
         ui.button(
             "Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}")
+        )
+        ui.button(
+            "Session Report",
+            on_click=lambda: ui.navigate.to(f"/report/{user_id}"),
         )
 
         # writing for issue (privroom)
