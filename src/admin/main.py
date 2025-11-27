@@ -7,6 +7,7 @@ import random
 import os
 import asyncio
 from authlib.jose import jwt
+from sqlalchemy import update
 from user_service.models.events import dispatcher
 import httpx
 from dotenv import load_dotenv
@@ -576,6 +577,7 @@ async def room_page_index(
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
@@ -664,7 +666,6 @@ async def room_page_index(
                 ui.navigate.to("/")
                 return
 
-            # rooms[room_code]["study_session_status"] = 0
             room = rooms[room_code]
             is_host_now = room["host_id"] == str(user.id)
             if is_host_now:
@@ -676,7 +677,7 @@ async def room_page_index(
                 if timer is not None:
                     timer.active = False
                     ui.notify("Stop Timer")
-
+                    study_session_repo.complete_session(user_id, room_code)
         except Exception as e:
             ui.notify(e)
 
@@ -722,7 +723,7 @@ async def room_page_index(
             time_label.text = format_time(remaining_seconds)
 
             ui.button(
-                "End Timer",
+                "Stop Timer",
                 on_click=lambda: stop_timer(user),
             )
         if is_host == True:
