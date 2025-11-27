@@ -167,7 +167,7 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
     table.set_selection("multiple")
 
 
-def formt_time(dt):
+def format_time(dt):
     if not dt:
         return "-"
     return dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -192,13 +192,25 @@ async def user_sessions_list(
         }
         status_val = getattr(session, "status", 0)
         status_text = status_map.get(status_val, "Unknown")
+        start_dt = getattr(session, "start_time", None)
+        end_dt = getattr(session, "end_time", None)
+
+        if start_dt and end_dt:
+            delta = end_dt - start_dt
+            total_seconds = int(delta.total_seconds())
+
+            total_time_display = format_seconds(total_seconds)
+
+        else:
+            total_seconds = None
 
         rows.append(
             {
                 "id": str(session.id),
                 "status": status_text,
-                "start_time": formt_time(getattr(session, "start_time", None)),
-                "end_time": formt_time(getattr(session, "end_time", None)),
+                "start_time": format_time(getattr(session, "start_time", None)),
+                "end_time": format_time(getattr(session, "end_time", None)),
+                "study_time": total_time_display,
                 "room_code": getattr(
                     room, "session_code", getattr(room, "code", "N/A")
                 ),
@@ -234,6 +246,13 @@ async def user_sessions_list(
             "name": "end_time",
             "label": "End Time",
             "field": "end_time",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "study_time",
+            "label": "Study Time",
+            "field": "study_time",
             "required": True,
             "align": "left",
         },
