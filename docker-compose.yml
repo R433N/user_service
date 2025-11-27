@@ -29,15 +29,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
-        restart: true
     ports:
       - "8000:8000"
+    restart: always
     environment:
       DATABASE_HOST: db # The service name of your Postgres container
       DATABASE_USER: ${POSTGRES_USER}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+    volumes:
+      - ./static:/app/static:cached
     develop:
       watch:
         - action: sync+restart
