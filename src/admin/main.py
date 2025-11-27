@@ -508,6 +508,7 @@ async def user_main_index(
             rooms[room_code] = {
                 "host_id": user_id,
                 "participants": {user_id: user.name},
+                "status": {user_id: 0},
                 "timer_state": "stopped",
                 "start_time": None,
                 "duration_time": 30,
@@ -547,6 +548,7 @@ async def user_main_index(
             room_id,
         )
         room_data["participants"][user_id] = user.name
+        room_data["status"][user_id] = 0
         app.storage.general["rooms"] = rooms
         dispatcher.dispatch(
             "room_joined",
@@ -622,8 +624,9 @@ async def room_page_index(
             ui.navigate.to("/")
             return
 
-        status = rooms[room_code]["study_session_status"]
-        if status == 1:
+        host_status = rooms[room_code]["study_session_status"]
+        user_status = rooms[room_code]["status"][user_id]
+        if host_status == 1 and user_status == 1:
             tick()
 
     ui.timer(1, state_time, active=True)
@@ -649,6 +652,11 @@ async def room_page_index(
                 return
 
             rooms[room_code]["study_session_status"] = 1
+            participants = rooms[room_code]["participants"]
+            for participant in participants:
+                # room_data["participants"][user_id] = user.name
+                rooms[room_code]["status"][participant] = 1
+                # print(participant)
 
             dispatcher.dispatch("timer_started", user_id)
             ui.notify("Start Timer")
@@ -667,7 +675,10 @@ async def room_page_index(
                 return
 
             room = rooms[room_code]
+            # ui.notify(remaining_seconds)
+            timer.active = False
             is_host_now = room["host_id"] == str(user.id)
+            rooms[room_code]["status"][user_id] = 2
             if is_host_now:
                 room["study_session_status"] = 0
                 ui.notify("Stop Timer")
@@ -677,7 +688,7 @@ async def room_page_index(
                 if timer is not None:
                     timer.active = False
                     ui.notify("Stop Timer")
-                    study_session_repo.complete_session(user_id, room_code)
+                    # study_session_repo.complete_session(user_id, room_code)
         except Exception as e:
             ui.notify(e)
 
