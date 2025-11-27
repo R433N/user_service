@@ -917,7 +917,6 @@ async def stop_timer(
     start_time = active_sessions.pop(user_id)
     elapsed_seconds = int((datetime.now() - start_time).total_seconds())
 
-
     # update the user by calling our increment minutes function
     updated_user = user_repo.increment_minutes(user_id, elapsed_seconds)
 
