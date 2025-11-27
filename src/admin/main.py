@@ -168,6 +168,93 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
     table.set_selection("multiple")
 
 
+def formt_time(dt):
+    if not dt:
+        return "-"
+    return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+@ui.refreshable
+async def user_sessions_list(
+    user_id: str,
+    study_session_repo: StudySessionRepository,
+) -> None:
+    # session_models = await study_session_repo.list_sessions_by_user(user_id)
+    pairs = await study_session_repo.list_with_room_by_user(user_id)
+    rows = []
+
+    for session, room in pairs:
+        status_map = {
+            0: "Not started",
+            1: "In progress",
+            2: "Completed",
+        }
+        status_val = getattr(session, "status", 0)
+        status_text = status_map.get(status_val, "Unknown")
+
+        rows.append(
+            {
+                "id": str(session.id),
+                "status": status_text,
+                "start_time": formt_time(getattr(session, "start_time", None)),
+                "end_time": formt_time(getattr(session, "end_time", None)),
+                "room_code": getattr(
+                    room, "session_code", getattr(room, "code", "N/A")
+                ),
+                "room_name": getattr(room, "project_name", "N/A"),
+            }
+        )
+
+    ui.label("My Study Sessions")
+
+    columns = [
+        {
+            "name": "id",
+            "label": "Session ID",
+            "field": "id",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "status",
+            "label": "Status",
+            "field": "status",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "start_time",
+            "label": "Start Time",
+            "field": "start_time",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "end_time",
+            "label": "End Time",
+            "field": "end_time",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "room_code",
+            "label": "Room Code",
+            "field": "room_code",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "room_name",
+            "label": "Room Name",
+            "field": "room_name",
+            "required": True,
+            "align": "left",
+        },
+    ]
+    table = ui.table(columns=columns, rows=rows, row_key="id")
+    table.set_selection("multiple")
+
+
 @ui.page("/")
 async def normal_index(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -225,9 +312,6 @@ async def normal_index(
         )
 
 
-messages = []
-
-
 @ui.page("/admin/{user_id}")
 async def index(
     user_id: str,
@@ -237,11 +321,11 @@ async def index(
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
-    try:
-        user = await user_repo.get_by_user_id(user_id)
-        verify_authenticated_token(user_id, request, token_repo)
-    except Exception as e:
-        print(e)
+    # try:
+    #     user = await user_repo.get_by_user_id(user_id)
+    #     verify_authenticated_token(user_id, request, token_repo)
+    # except Exception as e:
+    #     print(e)
 
     user = await user_repo.get_by_user_id(user_id)
     if not user:
@@ -571,6 +655,30 @@ async def user_main_index(
         ui.label("Create Room").classes("text-xl font-bold")
         project_name_input = ui.input(placeholder="What is your room name?")
         ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
+
+
+@ui.page("/report/{user_id}")
+async def report_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
+    room_repo: RoomRepository = Depends(get_room_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        ui.notify("User not found")
+        ui.navigate.to("/")
+        return
+
+    with ui.column().classes("mx-auto"):
+        # tailwind
+        await user_sessions_list(user_id, study_session_repo)
+    with ui.column().classes("gap-2 items-center mt-4"):
+        ui.button(
+            "Back to Main Page",
+            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+        )
 
 
 # creating the new page for the private room

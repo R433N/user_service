@@ -4,6 +4,7 @@ from fastapi import Depends
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from user_service.models.user import Base
+from user_service.models.room import Room
 from sqlalchemy import (
     func,
     insert,
@@ -138,6 +139,20 @@ class StudySessionRepository:
         result = self.session.execute(stmt)
         self.session.commit()
         return result
+
+    async def list_sessions_by_user(self, user_id):
+        stmt = select(StudySession).where(StudySession.user_id == uuid.UUID(user_id))
+        result = self.session.execute(stmt)
+        return result.scalars().all()
+
+    async def list_with_room_by_user(self, user_id):
+        stmt = (
+            select(StudySession, Room)
+            .join(Room, StudySession.room_id == Room.id)
+            .where(StudySession.user_id == uuid.UUID(user_id))
+        )
+        result = self.session.execute(stmt)
+        return result.all()
 
 
 def get_study_session_repository(

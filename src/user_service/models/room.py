@@ -64,6 +64,11 @@ class RoomRepository:
         ).scalar_one_or_none()
         return result
 
+    async def get_room_by_room_id(self, room_id):
+        stmt = select(Room).where(Room.id == room_id)
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
 
 # return RoomRepository
 def get_room_repository(db: Session = Depends(get_db)) -> RoomRepository:
