@@ -30,6 +30,9 @@ class StudySession(Base):
     created_time = Column(DateTime, nullable=False)
 
 
+base_time = 30
+
+
 class StudySessionRepository:
     def __init__(self, session):
         self.session = session
@@ -66,15 +69,41 @@ class StudySessionRepository:
 
     def count_completed_sessions(self, user_id):
         try:
-            stmt = select(func.count(StudySession.status)).where(
-                StudySession.user_id == user_id,
-                StudySession.status == 2,
+            stmt = (
+                select(func.count())
+                .select_from(StudySession)
+                .where(
+                    StudySession.user_id == user_id,
+                    StudySession.status == 2,
+                )
             )
             result = self.session.execute(stmt).scalar_one()
             return result
         except Exception as e:
             print(e)
             return 0
+
+    def get_next_session_duration(self, user_id):
+        completed = self.count_completed_sessions(user_id)
+        stmt = (
+            select(func.count())
+            .select_from(StudySession)
+            .where(
+                StudySession.user_id == user_id,
+            )
+        )
+        result = self.session.execute(stmt).scalar_one()
+
+        if completed <= 0:
+            return base_time
+
+        if completed >= result:
+            return int(base_time * 1.05)
+
+        ratio = completed / result
+        minutes = int(base_time * ratio)
+
+        return minutes
 
 
 def get_study_session_repository(

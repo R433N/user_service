@@ -511,7 +511,8 @@ async def user_main_index(
                 "start_time": None,
                 "duration_time": 30,
                 "study_session_status": 0,
-                "remaining_seconds": 60 * 30,
+                "remaining_seconds": 60
+                * study_session_repo.get_next_session_duration(user_id),
             }
             app.storage.general["rooms"] = rooms
             room_id = room_repo.create_room(user_id, room_code, project_name)
