@@ -1019,6 +1019,9 @@ async def room_page_index(
         print(e)
     rooms = app.storage.general.get("rooms", {})
 
+    #change
+    timer = None
+
     def tick():
         nonlocal timer
         rooms = app.storage.general.get("rooms", {})
@@ -1048,7 +1051,7 @@ async def room_page_index(
         if host_status == 1 and user_status == 1:
             tick()
 
-    ui.timer(1, state_time, active=True)
+    timer = ui.timer(1, state_time, active=True) #change
 
     ui.button("Reload", on_click=lambda: show_ui.refresh())
 
@@ -1068,13 +1071,20 @@ async def room_page_index(
             rooms[room_code]["study_session_status"] = 1
             participants = rooms[room_code]["participants"]
             room_id = rooms[room_code]["room_id"]
-            for participant_id in participants:
-                study_session_repo.update_status(participant_id, room_id, 1)
 
+            #print(f"DEBUG: participants dict = {participants}")
+            #print(f"DEBUG: participant keys = {list(participants.keys())}")
+
+            for participant_id in participants:
+                #print(f"DEBUG: Processing participant_id = {participant_id}, type = {type(participant_id)}")
+                study_session_repo.update_status(participant_id, room_id, 1)
                 rooms[room_code]["status"][participant_id] = 1
+                weekly_repo.increment_session_count(uuid.UUID(participant_id), completed=False) #Added in Loop
+
+                #weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False) #Added in Loop
             room_repo.update_start_time(user_id, room_id, 1)
             dispatcher.dispatch("timer_started", user_id)
-            weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False)
+            #weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False)
             ui.notify("Start Timer")
 
         except Exception as e:
@@ -1090,7 +1100,10 @@ async def room_page_index(
                 return
 
             room = rooms[room_code]
-            timer.active = False
+            #timer.active = False
+            if timer is not None: 
+                timer.active = False
+
             is_host_now = room["host_id"] == str(user.id)
             rooms[room_code]["status"][user_id] = 2
             room_id = rooms[room_code]["room_id"]
@@ -1099,27 +1112,38 @@ async def room_page_index(
             if is_host_now:
                 room["study_session_status"] = 0
                 ui.notify("Stopped Timer!")
-                if timer is not None:
-                    timer.active = False
+                #if timer is not None:
+                #    timer.active = False
             else:
-                if timer is not None:
-                    timer.active = False
-                    ui.notify("Stopped Timer!")
-                    study_session_repo.complete_session(user_id, room_id)
+                #if timer is not None:
+                #    timer.active = False
+                ui.notify("Stopped Timer!")
+                study_session_repo.complete_session(user_id, room_id)
 
             remaining_seconds = rooms[room_code]["remaining_seconds"]
             total_seconds = rooms[room_code]["total_time"]
             # In seconds
             study_time = total_seconds - remaining_seconds
-            user_repo.increment_minutes(user_id, study_time)
+            #user_repo.increment_minutes(user_id, study_time)
 
             #To Track Weekly Stats
-            study_minutes = int(study_time / 60)
-            weekly_repo.add_minutes_to_week(uuid.UUID(user_id), study_minutes)
-            if remaining_seconds == 0:
-                 weekly_repo.mark_session_completed(uuid.UUID(user_id), completed=True) 
+            #study_minutes = int(study_time / 60)
+            #weekly_repo.add_minutes_to_week(uuid.UUID(user_id), study_minutes)
+            #if remaining_seconds == 0:
+            #     weekly_repo.mark_session_completed(uuid.UUID(user_id), completed=True) 
 
             #weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
+            participants = rooms[room_code]["participants"]
+            study_minutes = int(study_time / 60)
+        
+            for participant_id in participants:
+                user_repo.increment_minutes(participant_id, study_time)
+                weekly_repo.add_minutes_to_week(uuid.UUID(participant_id), study_minutes)
+            
+                # Mark as completed or not
+                if remaining_seconds == 0:
+                    weekly_repo.mark_session_completed(uuid.UUID(participant_id), completed=True)
+
 
         except Exception as e:
             ui.notify(e)
