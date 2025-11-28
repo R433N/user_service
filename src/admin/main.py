@@ -408,7 +408,8 @@ async def user_sessions_list(
     # session_models = await study_session_repo.list_sessions_by_user(user_id)
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
-    user = await user_repo.get_by_user_id(user_id)
+    # this failed ci test
+    #user = await user_repo.get_by_user_id(user_id)
 
     for session, room in pairs:
         status_map = {
@@ -497,7 +498,7 @@ async def user_sessions_list(
             "align": "left",
         },
     ]
-    table = ui.table(
+    ui.table(
         columns=columns, rows=rows, row_key="id"
         ).classes(
     "rounded-xl shadow-md bg-white"
