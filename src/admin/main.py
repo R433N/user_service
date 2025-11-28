@@ -193,8 +193,12 @@ signup_page_bg = (
     "background-repeat: no-repeat;"
     "min-height: 100vh;"
     "width: 100vw;"
+    "height: 150vh;"
+    "max-width: 100%;"
     "margin: 0;"
     "padding: 0;"
+    "position: absolute;"
+    "top: 0; right: 0; bottom: 0; left: 0;"
 )
 
 #css for the main page once logged in
@@ -760,7 +764,26 @@ async def forget_password_index(
         ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
+@ui.page("/report/{user_id}")
+async def report_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        ui.notify("User not found")
+        ui.navigate.to("/")
+        return
 
+    with ui.column().classes("mx-auto"):
+        # tailwind
+        await user_sessions_list(user_id, study_session_repo, user_repo)
+    with ui.column().classes("gap-2 items-center mt-4"):
+        ui.button(
+            "Back to Main Page",
+            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+        )
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
