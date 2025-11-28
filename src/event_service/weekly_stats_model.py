@@ -1,5 +1,4 @@
 from sqlalchemy import Column, Integer, DateTime, ForeignKey, Index, UUID
-from sqlalchemy.orm import declarative_base
 from user_service.models.user import Base
 from datetime import datetime
 import uuid
