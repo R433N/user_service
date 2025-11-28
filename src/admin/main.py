@@ -227,6 +227,58 @@ card_main_page_style = (
     "margin-top: 50px;"
 )
 
+#css for the room pages
+room_card_style = (
+      "background-color: white;"
+    "padding: 20px;"
+    "border-radius: 15px;"
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);"
+    "width: 20vw;"
+    "min-height: 250px;"            
+    "justify-content: center;"
+    "align-items: flex-start;"
+    "margin-top: 50px;"
+)
+exit_button = (
+    "width: 14wh;"
+    "background-color: #8d021f;"
+    "outline: 0;"
+    "border: none;"
+    "cursor: pointer;"
+    "align-items: center;"
+    "justify-content: center;"
+    "color: #fff;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "line-height: 16px;"
+    "text-align: center;"
+    
+)
+room_button_start= (
+    "width: 8vw;"
+    "border-radius: 30px;"
+    "font-family: 'GothamPro Medium', serif;"
+
+)
+room_button_stop= (
+    "width: 8vw;"
+    "background-color: #c21807;"
+    "border-radius: 30px;"
+    "font-family: 'GothamPro Medium', serif;"
+
+)
+participant_list_style = (
+    "color: blue;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: 1.2rem;"
+    "font-weight: 500;"
+)
+refresh_button = (
+    "width: 16vw;"
+    "background-color: #28b498;"
+    "border-radius: 30px;"
+    "font-family: 'GothamPro Medium', serif;"
+)
 logger = logging.getLogger("uvicorn.error")
 load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
@@ -972,7 +1024,7 @@ async def room_page_index(
 
     ui.timer(1, state_time, active=True)
 
-    ui.button("Reload", on_click=lambda: show_ui.refresh())
+    
 
     async def start_timer(user):
         try:
@@ -1066,39 +1118,36 @@ async def room_page_index(
     @ui.refreshable
     def show_ui():
         # ui for host primarily
-        with ui.card().classes("mx-auto"):
-            ui.label("Timer").classes("text-xl font-bold")
+        with ui.card().classes("mx-auto").style(room_card_style):
+            ui.label("Study Timer").classes("text-xl font-bold text-center w-full")
             rooms = app.storage.general.get("rooms", {})
             remaining_seconds = rooms[room_code]["remaining_seconds"]
             time_label = ui.label(format_time(remaining_seconds)).classes(
-                "text-4xl font-mono text-center my-4"
+                "text-4xl font-mono text-center my-4 text-center w-full"
             )
             time_label.text = format_time(remaining_seconds)
-
-            ui.button(
-                "Stop Timer",
-                on_click=lambda: stop_timer(user),
-            )
-        if is_host:
-            ui.button(
-                "Start Timer",
-                on_click=lambda: start_timer(user),
-            )
-            ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
-        if not is_host:
-            ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
-            ui.html("<p>You are a participant in this room.</p>", sanitize=False)
-            ui.label("Waiting for the host to start the timer...").classes("text-lg")
-            ui.label("participants:").classes("text-lg font-bold")
-        for participant in room_data["participants"].values():
-            ui.label(f"- {participant}").classes("text-md")
-        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
-        with ui.column().classes("gap-2 items-center"):
-            ui.button(
-                "Back to Main Page",
-                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-                color=None,
-            ).classes(returnpage_design)
+            with ui.row().classes("items-center justify-center"):
+                ui.button("Stop", on_click=lambda: stop_timer(user)).style(room_button_stop)
+                if is_host:
+                    ui.button("Start", on_click=lambda: start_timer(user)).style(room_button_start)
+                    ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
+                    ui.label("Study Group:").classes("text-lg font-bold")
+            if not is_host:
+                ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
+                ui.html("<p>You are a participant in this room.</p>", sanitize=False)
+                ui.label("Waiting for the host to start the timer...").classes("text-lg")
+                ui.label("Study Group:").classes("text-lg font-bold")
+            for participant in room_data["participants"].values():
+                ui.label(f"- {participant}").style(participant_list_style)
+            returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+            with ui.column().classes("gap-2 items-center"):
+                ui.button("Refresh User List", on_click=lambda: show_ui.refresh()).style(refresh_button)
+                ui.button(
+                    "Exit Room",
+                    on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                    color=None,
+                ).classes(returnpage_design).style(exit_button)
+                
 
     show_ui()
 
