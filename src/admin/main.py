@@ -25,6 +25,10 @@ from user_service.models.study_session import (
 )
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
+from src.event_service.weekly_stats_repository import(
+    WeeklyStatsRepository, 
+    get_weekly_stats_repository
+)
 
 
     # glowing stuff for rank 1
@@ -766,6 +770,7 @@ async def forget_password_index(
         ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
+"""
 @ui.page("/report/{user_id}")
 async def report_index(
     user_id: str,
@@ -786,6 +791,8 @@ async def report_index(
             "Back to Main Page",
             on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
         )
+"""
+
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
@@ -914,8 +921,8 @@ async def user_main_index(
         ui.link("User Account", f"/user_account/{user_id}").style(navbar_links_style)
         ui.link("Leaderboard", f"/leaderboard/{user_id}").style(navbar_links_style)
         ui.link("Friends", f"/friends_page/{user_id}").style(navbar_links_style)
-        ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
-        ui.link("Weekly Stats", f"/weekly_stats/{user_id}").style(navbar_links_style)
+        #ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
+        ui.link("Reports", f"/weekly_stats/{user_id}").style(navbar_links_style)
         ui.button("Log Out", on_click=log_out, color=None).style(navbar_links_style).classes("absolute top-0 right-0 m-4")
 
 #creating the new page for the private room
@@ -928,6 +935,7 @@ async def room_page_index(
     token_repo: TokenRepository = Depends(get_token_repository),
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
     room_repo: RoomRepository = Depends(get_room_repository),
+    weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
@@ -1036,6 +1044,12 @@ async def room_page_index(
             # In seconds
             study_time = total_seconds - remaining_seconds
             user_repo.increment_minutes(user_id, study_time)
+
+            #To Track Weekly Stats
+            study_minutes = int(study_time / 60)
+            weekly_repo.add_minutes_to_week(uuid.UUID(user_id), study_minutes)
+            weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
+
         except Exception as e:
             ui.notify(e)
 
@@ -1610,12 +1624,17 @@ async def weekly_stats_page(
         return
 
     with ui.column().classes("w-full items-center justify-center"):
-        ui.label("📊 Weekly Study Statistics").classes("text-3xl font-bold mb-8")
+        ui.label("📊 Weekly Study Report").classes("text-3xl font-bold mb-8")
 
     # where the stats will be shown
     #stats_card = ui.card().classes("p-4")
     #stats_container = ui.column().classes("w-full max-w-4xl")
         main_container = ui.column().classes("w-full max-w-7xl gap-8")
+
+    def time_format(total_minutes: int) -> str:
+        hours = total_minutes // 60
+        minutes = total_minutes % 60
+        return f"{hours}h {minutes}m"
 
     async def load_weekly_stats():
         try:
@@ -1644,8 +1663,8 @@ async def weekly_stats_page(
                             with ui.grid(columns=3).classes("gap-6 w-full col-span-2"):
                                 #Total Hours
                                 with ui.card().classes("p-5 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg text-center"):
-                                    ui.label("⏱️ Total Hours").classes("text-lg test-gray-600 mb-2")
-                                    ui.label(f"#{current['total_hours']}h").classes("text-3xl font-bold text-blue-600")
+                                    ui.label("⏱️ Total Time").classes("text-lg test-gray-600 mb-2")
+                                    ui.label(f"{time_format(current['total_minutes'])}").classes("text-3xl font-bold text-blue-600")
 
                                 #Rank
                                 with ui.card().classes("p-5 bg-gradient-to-br from-green-50 to-green-100 rounded-lg text-center"):
@@ -1679,13 +1698,13 @@ async def weekly_stats_page(
                                     with ui.row().classes("gap-6 p-6 bg-gray-50 rounded-lg items-center justify-center w-full"):
                                         with ui.column().classes("items-center"):
                                             ui.label("Previous Week").classes("text-sm text-gray-500 mb-2")
-                                            ui.label(f"{previous['total_hours']}h").classes("text-5xl font-bold text-gray-600")
+                                            ui.label(f"{time_format(previous['total_minutes'])}").classes("text-5xl font-bold text-gray-600")
                                         
                                         ui.label("→").classes("text-5xl text-gray-400 self-center")
                                         
                                         with ui.column().classes("items-center"):
                                             ui.label("Current Week").classes("text-sm text-gray-500 mb-2")
-                                            ui.label(f"{report_data['current_week']['total_hours']}h").classes("text-5xl font-bold text-blue-600")
+                                            ui.label(f"{time_format(current['total_minutes'])}").classes("text-5xl font-bold text-blue-600")
 
                                 if previous["total_minutes"] > 0:
                                     # Improvement indicator
@@ -1757,7 +1776,7 @@ async def weekly_stats_page(
                                 # Table headers
                                 columns = [
                                     {"name": "week", "label": "Week", "field": "week", "align": "left"},
-                                    {"name": "hours", "label": "Hours", "field": "hours", "align": "center"},
+                                    {"name": "hours", "label": "Time", "field": "hours", "align": "center"},
                                     {"name": "sessions", "label": "Sessions", "field": "sessions", "align": "center"},
                                     {"name": "completion", "label": "Completion", "field": "completion", "align": "center"},
                                     {"name": "rank", "label": "Rank", "field": "rank", "align": "center"},
@@ -1768,7 +1787,7 @@ async def weekly_stats_page(
                                 for week in weeks_data:
                                     rows.append({
                                         "week": f"{week['week_start'][:10]} to {week['week_end'][:10]}",
-                                        "hours": f"{week['total_hours']}h",
+                                        "hours": f"{time_format(week['total_minutes'])}",
                                         "sessions": f"{week['completed_sessions']}/{week['total_sessions']}",
                                         "completion": f"{week['completion_rate']}%",
                                         "rank": f"#{week['rank']}" if week['rank'] else "N/A"
