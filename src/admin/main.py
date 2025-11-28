@@ -960,37 +960,65 @@ async def room_page_index(
     except Exception as e:
         print(e)
     rooms = app.storage.general.get("rooms", {})
+    timer = None
 
     def tick():
         nonlocal timer
-        rooms = app.storage.general.get("rooms", {})
-        remaining_seconds = rooms[room_code]["remaining_seconds"]
-        status = rooms[room_code]["study_session_status"]
-        if status == 0:
-            return
-        if status == 1:
-            if remaining_seconds <= 0:
-                timer.active = False
-                ui.notify("Time is up!")
+        try:
+            rooms = app.storage.general.get("rooms", {})
+            if room_code not in rooms:
+                if timer:
+                    timer.active = False
                 return
-            remaining_seconds -= 1
-            rooms[room_code]["remaining_seconds"] = remaining_seconds
-            show_ui.refresh()
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            status = rooms[room_code]["study_session_status"]
+            if status == 0:
+                return
+            if status == 1:
+                if remaining_seconds <= 0:
+                    if timer:
+                        timer.active = False
+                    try:
+                        ui.notify("Time is up!")
+                    except RuntimeError:
+                        pass
+                    return
+                remaining_seconds -= 1
+                rooms[room_code]["remaining_seconds"] = remaining_seconds
+                try:
+                    show_ui.refresh()
+                except RuntimeError:
+                    pass
+        except RuntimeError:
+            if timer:
+                timer.active = False
+        except Exception:
+            pass
         return
 
+    state_timer = None
+
     def state_time():
-        rooms = app.storage.general.get("rooms", {})
-        if room_code not in rooms:
-            ui.notify("Room not found or has been ended.")
-            ui.navigate.to("/")
-            return
+        try:
+            rooms = app.storage.general.get("rooms", {})
+            if room_code not in rooms:
+                try:
+                    ui.notify("Room not found or has been ended.")
+                    ui.navigate.to("/")
+                except RuntimeError:
+                    pass
+                return
 
-        host_status = rooms[room_code]["study_session_status"]
-        user_status = rooms[room_code]["status"][user_id]
-        if host_status == 1 and user_status == 1:
-            tick()
+            host_status = rooms[room_code]["study_session_status"]
+            user_status = rooms[room_code]["status"][user_id]
+            if host_status == 1 and user_status == 1:
+                tick()
+        except RuntimeError:
+            pass
+        except Exception:
+            pass
 
-    ui.timer(1, state_time, active=True)
+    state_timer = ui.timer(1, state_time, active=True)
 
     ui.button("Reload", on_click=lambda: show_ui.refresh())
 
@@ -1000,7 +1028,6 @@ async def room_page_index(
                 ui.notify("You are not the host")
                 return
 
-            app.storage.user
             rooms = app.storage.general.get("rooms", {})
             if room_code not in rooms:
                 ui.notify("Room not found or has been ended.")
@@ -1072,10 +1099,10 @@ async def room_page_index(
             m, s = divmod(seconds, 60)
             return f"{m:02d}:{s:02d}"
 
+        timer = ui.timer(1.0, tick, active=False)
+
         if rooms[room_code]["study_session_status"] == 1:
             timer.active = True  # noqa: F821
-
-        timer = ui.timer(1.0, tick, active=False)
 
     except Exception as e:
         logger.error(f"Error loading room page: {e}")

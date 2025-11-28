@@ -14,7 +14,6 @@ from shared.database import get_db
 from pydantic import BaseModel, EmailStr
 from user_service.password import Password
 import re
-from nicegui import ui
 from user_service.models.enums import SecurityQuestion
 import sqlalchemy as sa
 import uuid
@@ -97,7 +96,7 @@ class UserRepository:
 
         except Exception as e:
             self.session.rollback()
-            ui.notify(f"Unexpected error: {e}")
+            # ui.notify(f"Unexpected error: {e}")
             raise
 
     async def delete(self, id: uuid) -> None:
@@ -109,7 +108,6 @@ class UserRepository:
     async def save_security_qeustion(
         self, id: uuid, question: int, answer: str
     ) -> bool:
-        # hashed_answer = Password.get_password_hash(answer)
         stmt = (
             update(User)
             .where(User.id == id)
