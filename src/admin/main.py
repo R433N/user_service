@@ -1074,6 +1074,7 @@ async def room_page_index(
                 rooms[room_code]["status"][participant_id] = 1
             room_repo.update_start_time(user_id, room_id, 1)
             dispatcher.dispatch("timer_started", user_id)
+            weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False)
             ui.notify("Start Timer")
 
         except Exception as e:
@@ -1115,7 +1116,10 @@ async def room_page_index(
             #To Track Weekly Stats
             study_minutes = int(study_time / 60)
             weekly_repo.add_minutes_to_week(uuid.UUID(user_id), study_minutes)
-            weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
+            if remaining_seconds == 0:
+                 weekly_repo.mark_session_completed(uuid.UUID(user_id), completed=True) 
+
+            #weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
 
         except Exception as e:
             ui.notify(e)
