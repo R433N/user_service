@@ -227,6 +227,30 @@ card_main_page_style = (
     "margin-top: 50px;"
 )
 
+# testing if i can do only font style
+gotham_font_style = (
+    "font-family: GothamPro, serif !important;"
+
+)
+
+#updating page buttons copiued and pasted, since i wanted htem closer together so margin is smaller
+UpdatePage_custom_button_style = (
+    "width: 235px;"
+    "height: 54px;"
+    "background-color: #28b498;"
+    "border-radius: 30px;"
+    "outline: 0;"
+    "border: none;"
+    "cursor: pointer;"
+    "align-items: center;"
+    "justify-content: center;"
+    "color: #fff;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "line-height: 16px;"
+    "text-align: center;"
+    "margin: 16px 0;"
+)
 logger = logging.getLogger("uvicorn.error")
 load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
@@ -420,7 +444,7 @@ async def user_sessions_list(
             }
         )
 
-    ui.label(f"{user.name}'s Study Sessions")
+
 
     columns = [
         {
@@ -473,8 +497,21 @@ async def user_sessions_list(
             "align": "left",
         },
     ]
-    table = ui.table(columns=columns, rows=rows, row_key="id")
-    table.set_selection("multiple")
+    table = ui.table(
+        columns=columns, rows=rows, row_key="id"
+        ).classes(
+    "rounded-xl shadow-md bg-white"
+    ).props(
+        """
+        flat
+        bordered
+        square
+        separator-horizontal
+        dense
+        wrap-cells
+        """
+    )
+
 
 
 @ui.page("/")
@@ -764,26 +801,50 @@ async def forget_password_index(
         ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
+
+
+
+
 @ui.page("/report/{user_id}")
 async def report_index(
     user_id: str,
     user_repo: UserRepository = Depends(get_user_repository),
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
 ):
+
+    ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
+
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         ui.notify("User not found")
         ui.navigate.to("/")
         return
 
-    with ui.column().classes("mx-auto"):
-        # tailwind
+    ui.label(f"{user.name}'s Study Sessions").classes(
+        "text-4xl font-extrabold text-black-300 mt-8 mb-8 mx-auto block"
+    ).style(gotham_font_style)
+
+    # Wrap table in a centered card
+    with ui.card().classes(
+        "mx-auto p-6 rounded-2xl shadow-md bg-white max-w-6xl"
+    ):
         await user_sessions_list(user_id, study_session_repo, user_repo)
-    with ui.column().classes("gap-2 items-center mt-4"):
-        ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-        )
+
+    # Back button centered below
+    with ui.column().classes("w-full items-center mt-8 mb-10"):
+        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+        with ui.column().classes("gap-2 items-center"):
+            ui.button(
+                "Back to Main Page",
+                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                color=None,
+            ).classes(returnpage_design)
+
+
+
+
+
+
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
@@ -897,10 +958,10 @@ async def user_main_index(
     #         ui.button("End Timer",on_click=lambda: stop_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
     user_id = str(user.id)
     with ui.card().classes("mx-auto").style(card_main_page_style):
-            ui.label("Join Room").classes("text-xl font-bold")
+            ui.label("Join Room").classes("text-xl font-bold").style(gotham_font_style)
             room_code_input = ui.input(placeholder="Enter 4 digit room code").style(login_form_input)
             ui.button("Join Room", on_click=join_room, color=None).classes(custom_button_class).style(custom_button_style)
-            ui.label("Create Room").classes("text-xl font-bold")
+            ui.label("Create Room").classes("text-xl font-bold").style(gotham_font_style)
             project_name_input = ui.input(placeholder="What is your room name?").style(login_form_input)
             ui.button("Create Room", on_click=create_private_room, color=None).classes(custom_button_class).style(custom_button_style)
 
@@ -1019,13 +1080,13 @@ async def room_page_index(
 
             if is_host_now:
                 room["study_session_status"] = 0
-                ui.notify("Stop Timer")
+                ui.notify("Stopped Timer!")
                 if timer is not None:
                     timer.active = False
             else:
                 if timer is not None:
                     timer.active = False
-                    ui.notify("Stop Timer")
+                    ui.notify("Stopped Timer!")
                     study_session_repo.complete_session(user_id, room_id)
 
             remaining_seconds = rooms[room_code]["remaining_seconds"]
@@ -1134,26 +1195,33 @@ async def manage_user_account_index(
         else:
             ui.notify("Fail")
 
-    with ui.card().classes("mx-auto mt-8"):
-        ui.label(f"{user_name} account page").classes("text-xl font-bold")
-        ui.label("Update user").classes("text-xl font-bold")
 
-        ui.label("Delete user").classes("text-xl font-bold")
-        ui.image(avatar)
-        ui.button(
-            "Delete user",
-            on_click=lambda: delete_user(),
-            icon="lock_reset", color=None
-        ).classes(custom_button_class).style(custom_button_style)
+
+    with ui.card().classes("mx-auto mt-16 p-8 rounded-2xl shadow-md max-w-md items-center text-center"):
+        ui.label(f"{user_name}'s Account Page").classes("text-3xl font-bold mb-6").style(gotham_font_style)
+
+        ui.image(avatar).classes("w-32 h-32 rounded-full mx-auto mb-6 shadow-sm")
+
+        ui.label("Manage Account").classes( "text-2xl font-semibold mb-1").style(gotham_font_style)
+        ui.label("Click a Link Below to Edit Your Account!").classes( "text-sm mb-1").style(gotham_font_style)
+        ui.separator().classes("my-1")
+
+        
         ui.button(
             "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"), color=None
-        ).classes(custom_button_class).style(custom_button_style)
-    with ui.column().classes("gap-2 items-center"):
+                  ).classes(custom_button_class).style(UpdatePage_custom_button_style)
         ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-            color=None,
-        )
+            "Delete User", on_click=lambda: delete_user(), color=None
+                  ).classes(custom_button_class).style(UpdatePage_custom_button_style)
+
+    
+        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+        with ui.column().classes("gap-2 items-center"):
+            ui.button(
+                "Back to Main Page",
+                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                color=None,
+            ).classes(returnpage_design).style(gotham_font_style)
 
 
 @ui.page("/user_update/{user_id}")
@@ -1210,25 +1278,38 @@ async def user_update_index(
             ui.notify(f"Upload error: {ex}")
 
     with ui.card().classes("mx-auto mt-8"):
-        ui.label("Update user").classes("text-xl font-bold")
-        name = ui.input(label="Name", value=user.name)
-        email = ui.input(label="Email", value=user.email)
-        new_password = ui.input(label="New Password", password=True)
-        confirm_new_password = ui.input(label="Confirm New Password", password=True)
+        with ui.column().classes("items-center text-center"):
+
+            ui.label("Update user").classes("text-xl font-bold").style(gotham_font_style)
+            name = ui.input(label="Name", value=user.name).style(gotham_font_style)
+            email = ui.input(label="Email", value=user.email).style(gotham_font_style)
+            new_password = ui.input(label="New Password", password=True).style(gotham_font_style)
+            confirm_new_password = ui.input(label="Confirm New Password", password=True).style(gotham_font_style)
+            ui.button(
+                "Update user",
+                on_click=lambda: update_user(),
+                icon=None, color=None
+            ).classes(custom_button_class).style(custom_button_style)
+
+
+    with ui.card().classes("mx-auto mt-8 px-6 py-4 max-w-md"):
+        with ui.column().classes("items-center text-center"):
+            ui.label("Update avatar").classes("text-xl font-bold").style(gotham_font_style)
+            #i just grabbed emoji from google so people can see exactly what to click
+            ui.label("Click the Cloud ☁️ to Upload, and Update User to Confirm!").classes("text-sm").style(gotham_font_style)
+            
+            ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
+                "accept=.png,.jpg,.jpeg"
+            ).classes("max-w-full")
+
+
+    returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+    with ui.column().classes("gap-2 items-center"):
         ui.button(
-            "Update user",
-            on_click=lambda: update_user(),
-            icon="lock_reset", color=None
-        ).classes(custom_button_class).style(custom_button_style)
-        ui.link("Back to login", "/")
-    with ui.card().classes("mx-auto mt-8"):
-        ui.label("Update avatar").classes("text-xl font-bold")
-        ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
-            "accept=.png,.jpg,.jpeg"
-        ).classes("max-w-full")
-    ui.button(
-        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
-    )
+            "Back to User Account Page",
+            on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
+            color=None,
+        ).classes(returnpage_design).style(gotham_font_style)
 
 
 @ui.page("/leaderboard/{user_id}")
@@ -1268,7 +1349,7 @@ async def leaderboard_page(user_id: str):
     # title of leaderboard
     ui.label("🔥 Global Study Leaderboard").classes(
         "text-4xl font-extrabold text-black-300 mt-8 mb-8 mx-auto block"
-    )
+    ).style(gotham_font_style)
 
     # big leaderboard box, emojis found online and copied and pasted
     with ui.card().classes(
@@ -1306,17 +1387,22 @@ async def leaderboard_page(user_id: str):
                     "text-gray-200 text-lg font-semibold"
                 )
 
-    # this is gonna be the rankings to show the users, and what colour u get for the name
-    # copied and pasted emoji from online
-    ui.label("🏅 Rank Colours").classes(
-        "text-black text-xl font-bold text-center mt-12 mx-auto block"
-    )
+    with ui.card().classes(
+        "mx-auto mt-12 p-8 shadow-lg rounded-2xl bg-white max-w-lg overflow-visible"
+    ):
+        ui.label("🏅 Rank Colours").classes(
+            "text-black text-2xl font-bold text-center mb-4"
+        ).style(gotham_font_style)
 
-    with ui.column().classes("mx-auto text-center text-black space-y-1 pb-16"):
-        ui.label("🥇 Gold = Rank 1")
-        ui.label("🥈 Silver = Rank 2")
-        ui.label("🥉 Bronze = Rank 3")
-        ui.label("⬜ White = Everyone else")
+        # line underneath
+        ui.separator().classes("my-2")
+
+        # items ranking
+        with ui.column().classes("space-y-4 text-center mt-4"):
+            ui.label("🥇 Gold = Rank 1").classes("text-black text-xl").style(gotham_font_style)
+            ui.label("🥈 Silver = Rank 2").classes("text-black text-xl").style(gotham_font_style)
+            ui.label("🥉 Bronze = Rank 3").classes("text-black text-xl").style(gotham_font_style)
+            ui.label("⬜ White = Everyone else").classes("text-black text-xl").style(gotham_font_style)
 
     returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
     with ui.column().classes("gap-2 items-center"):
@@ -1324,7 +1410,7 @@ async def leaderboard_page(user_id: str):
             "Back to Main Page",
             on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
             color=None,
-        ).classes(returnpage_design)
+        ).classes(returnpage_design).style(gotham_font_style)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1335,7 +1421,7 @@ async def friends_page(user_id: str):
 
     ui.label("Friendship Page").classes(
         "text-4xl font-bold text-black-300 tracking-wide mx-auto mb-8"
-    )
+    ).style(gotham_font_style)
 
     with ui.row().classes("w-full justify-center gap-10"):
         # main container for left side
@@ -1349,8 +1435,8 @@ async def friends_page(user_id: str):
 
             # ADDING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
-                ui.label("Add a Friend (By Name)").classes("text-xl font-bold")
-                name_input = ui.input(label="Search user by name")
+                ui.label("Add a Friend (By Name)").classes("text-xl font-bold").style(gotham_font_style)
+                name_input = ui.input(label="Search user by name").style(gotham_font_style)
                 name_input.classes("bg-gray-100 rounded-xl px-4 py-2 w-64")
 
                 async def add_friend():
@@ -1389,12 +1475,12 @@ async def friends_page(user_id: str):
                     else:
                         ui.notify("Failed to send request")
 
-                ui.button("SEARCH", on_click=add_friend).classes("mt-2")
+                ui.button("SEARCH", on_click=add_friend).classes("mt-2").style(gotham_font_style)
 
             # DELEETING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
-                ui.label("Delete a Friend (By Name)").classes("text-xl font-bold")
-                delete_input = ui.input("Enter friend's name").classes("w-64")
+                ui.label("Delete a Friend (By Name)").classes("text-xl font-bold").style(gotham_font_style)
+                delete_input = ui.input("Enter friend's name").classes("w-64").style(gotham_font_style)
                 delete_input.classes("bg-gray-100 rounded-xl px-4 py-2 w-64")
 
                 async def delete_friend_by_name():
@@ -1426,9 +1512,9 @@ async def friends_page(user_id: str):
 
                 ui.button("DELETE FRIEND", on_click=delete_friend_by_name).classes(
                     "mt-2"
-                )
+                ).style(gotham_font_style)
 
-                ui.label("All Done?").classes("text-xl font-bold mt-10")
+                ui.label("All Done?").classes("text-xl font-bold mt-10").style(gotham_font_style)
                 returnpage_design = (
                     "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
                 )
@@ -1447,7 +1533,7 @@ async def friends_page(user_id: str):
                 with ui.column().classes("gap-2 items-center"):
                     ui.label("Friend Requests (Accept/Decline)").classes(
                         "text-xl font-bold"
-                    )
+                    ).style(gotham_font_style)
                     requests_area = ui.column().classes("mt-2")
 
                     async def load_friend_requests():
@@ -1467,7 +1553,7 @@ async def friends_page(user_id: str):
                         # No requests
                         if resp.status_code == 404:
                             with requests_area:
-                                ui.label("No pending requests").classes("text-gray-500")
+                                ui.label("No pending requests").classes("text-gray-500").style(gotham_font_style)
                             return
 
                         if not resp.is_success:
@@ -1540,10 +1626,10 @@ async def friends_page(user_id: str):
                                         "Accept", on_click=accept, color=None
                                     ).classes(
                                         "bg-green-500 hover:bg-green-600 text-white"
-                                    )
+                                    ).style(gotham_font_style)
                                     ui.button(
                                         "Decline", on_click=decline, color=None
-                                    ).classes("bg-red-500 hover:bg-red-600 text-white")
+                                    ).classes("bg-red-500 hover:bg-red-600 text-white").style(gotham_font_style)
 
                     await load_friend_requests()
 
@@ -1552,7 +1638,7 @@ async def friends_page(user_id: str):
             ):
                 # RETUBRING THE LIST OF FRIENDS
                 # with ui.column().classes("gap-2 items-center"):
-                ui.label("Friends List").classes("text-xl font-bold")
+                ui.label("Friends List").classes("text-xl font-bold").style(gotham_font_style)
                 ui.separator().classes("w-full opacity-40")
                 friends_area = ui.column().classes("w-2/3 items-center gap-2")
 
@@ -1564,7 +1650,7 @@ async def friends_page(user_id: str):
 
                     if not resp.is_success:
                         with friends_area:
-                            ui.label("Failed to load friends").classes("text-red-500")
+                            ui.label("Failed to load friends").classes("text-red-500").style(gotham_font_style)
                         return
 
                     data = resp.json()
@@ -1574,7 +1660,7 @@ async def friends_page(user_id: str):
                         with friends_area:
                             ui.label(
                                 "You have no friends yet. Search a name to add a new friend!"
-                            ).classes("text-gray-500")
+                            ).classes("text-gray-500").style(gotham_font_style)
                         return
 
                     # List each friend
@@ -1586,6 +1672,6 @@ async def friends_page(user_id: str):
                             ):
                                 ui.label(name).classes(
                                     "text-lg text-gray-700 font-medium"
-                                )
+                                ).style(gotham_font_style)
 
                 await load_friends()
