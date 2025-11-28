@@ -7,6 +7,7 @@ import os
 import asyncio
 from authlib.jose import jwt
 from user_service.models.events import dispatcher
+import plotly.graph_objects as go
 
 import httpx
 from dotenv import load_dotenv
@@ -485,6 +486,10 @@ async def user_main_index(
         ui.button(
             "Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}")
         )
+        ui.button(
+            "Weekly Stats", on_click=lambda: ui.navigate.to(f"/weekly_stats/{user_id}")
+        )
+
 
         # writing for issue (privroom)
 
@@ -1141,3 +1146,197 @@ async def friends_page(user_id: str):
                 await load_friends()
 
 
+@ui.page("/weekly_stats/{user_id}")
+async def weekly_stats_page(
+    user_id: str,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
+
+    # Authenticate
+    token = await token_repo.get_token_by_user_id(user_id)
+    is_token_valid = token_repo.use_token(token, request.client.host, True)
+    if is_token_valid is not None:
+        ui.notify("Unauthorized user.")
+        ui.navigate.to("/")
+        return
+
+    with ui.column().classes("w-full items-center justify-center"):
+        ui.label("📊 Weekly Study Statistics").classes("text-3xl font-bold mb-8")
+
+    # where the stats will be shown
+    #stats_card = ui.card().classes("p-4")
+    #stats_container = ui.column().classes("w-full max-w-4xl")
+        main_container = ui.column().classes("w-full max-w-7xl gap-8")
+
+    async def load_weekly_stats():
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                # Get Weekly history
+                history_resp = await client.get(f"/v2/users/{user_id}/weekly-history?limit=8")
+
+                #Get current week for detailed repo
+                report_resp = await client.get(f"/v2/users/{user_id}/weekly-report")
+
+            if history_resp.is_success and report_resp.is_success:
+                weeks_data = history_resp.json()["weeks"] 
+                report_data = report_resp.json()  
+
+                #stats_container.clear()
+                main_container.clear()
+
+                with main_container:
+                    with ui.row().classes("w-full gap-8 items-stretch"):
+                        #with ui.card().classes("p-6 mb-4 bg-white shadow-lg"):
+                        with ui.card().classes("p-6 bg-white shadow-lg flex-1 border-l-4 border-blue-500"):
+                            ui.label("📅 Current Week Summary").classes("text-2xl font-bold mb-4 text-center w-full")
+                            current = report_data["current_week"]
+
+                            #Stats grid
+                            with ui.grid(columns=3).classes("gap-6 w-full col-span-2"):
+                                #Total Hours
+                                with ui.card().classes("p-5 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg text-center"):
+                                    ui.label("⏱️ Total Hours").classes("text-lg test-gray-600 mb-2")
+                                    ui.label(f"#{current['total_hours']}h").classes("text-3xl font-bold text-blue-600")
+
+                                #Rank
+                                with ui.card().classes("p-5 bg-gradient-to-br from-green-50 to-green-100 rounded-lg text-center"):
+                                    ui.label("🏆 Rank").classes("text-lg test-gray-600 mb-2")
+                                    ui.label(f"#{current['rank']}").classes("text-3xl font-bold text-green-600")
+                                
+                                #Completion Rate
+                                with ui.card().classes("p-5 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg "):
+                                    ui.label("Completion Rate").classes("text-lg test-gray-600 mb-2")
+                                    #ui.label("✅ Completion").classes("text-lg text-gray-600 mb-1")
+                                    #ui.label("Rate").classes("text-lg text-gray-600 mb-3")
+                                    ui.label(f"#{current['completion_rate']}%").classes("text-3xl font-bold text-purple-600")
+
+                            #Sessions Info
+                            ui.label(
+                                f"Completed {current['completed_sessions']} of {current['total_sessions']} sessions"
+                                ).classes("text-center text-gray-600 mt-4")
+
+                            #Comparison with Previous Week
+                            #if report_data["previous_week"]["total_minutes"] > 0:
+                        with ui.card().classes("p-6 bg-white shadow-lg flex-1 flex flex-col"):
+                                ui.label("📈 Week-over-Week Comparison").classes("text-2xl font-bold mb-4 text-center w-full")
+
+                                comparison = report_data["comparison"]
+                                previous = report_data["previous_week"]
+
+                                #with ui.row().classes("gap-8 mb-4"):
+                                #    ui.label(f"Previous Week: {previous['total_hours']}h").classes("text-grey-600")
+                                #    ui.label(f"Current Week: {report_data['current_week']['total_hours']}h").classes("text-grey-600")
+                                with ui.column().classes("flex-1 flex items-center justify-center w-full"):
+                                    with ui.row().classes("gap-6 p-6 bg-gray-50 rounded-lg items-center justify-center w-full"):
+                                        with ui.column().classes("items-center"):
+                                            ui.label("Previous Week").classes("text-sm text-gray-500 mb-2")
+                                            ui.label(f"{previous['total_hours']}h").classes("text-5xl font-bold text-gray-600")
+                                        
+                                        ui.label("→").classes("text-5xl text-gray-400 self-center")
+                                        
+                                        with ui.column().classes("items-center"):
+                                            ui.label("Current Week").classes("text-sm text-gray-500 mb-2")
+                                            ui.label(f"{report_data['current_week']['total_hours']}h").classes("text-5xl font-bold text-blue-600")
+
+                                if previous["total_minutes"] > 0:
+                                    # Improvement indicator
+                                    if comparison["is_improving"]:
+                                        icon = "⬆️"
+                                        color = "text-green-600"
+                                        message = "Great job! You're improving!"
+                                    else:
+                                        icon = "⬇️"
+                                        color = "text-red-600"
+                                        message = "Keep pushing! You can do better!"
+
+                                    ui.label(f"{icon} {message}").classes(f"text-lg {color} font-semibold") 
+
+                                    #with ui.row().classes("gap-8 mt-4"):
+                                    #    ui.label(
+                                    #        f"Minutes: {comparison['minutes-difference']:+d} ({comparison['percent_change']:+.1f}%)"
+                                    #    ).classes("text-gray-700")
+
+                                    #    if comparison['rank_change'] is not None:
+                                    #        rank_text = "improved" if comparison['rank_improved'] else "declined"
+                                    #        ui.label(f"Rank: {rank_text}").classes("text-gray-700")
+                                else:
+                                    ui.label("No previous week data yet. Keep studying to see your progress!").classes("text-gray-500 italic")
+
+                    with ui.row().classes("w-full gap-8"):
+
+                        with ui.card().classes("p-6 bg-white shadow-lg flex-1"):
+                            ui.label("📈 Study Progress Over Time").classes("text-xl font-bold mb-4 text-center w-full")
+
+                            if len(weeks_data) > 1:
+                                # Create plot data
+                                dates = [w['week_start'][:10] for w in reversed(weeks_data)]
+                                hours = [w['total_hours'] for w in reversed(weeks_data)]
+                                
+                                # Create plot
+                                fig = go.Figure()
+                                fig.add_trace(go.Bar(
+                                    x=dates,
+                                    y=hours,
+                                    name='Study Hours',
+                                    marker=dict(color='#3b82f6', opacity=0.8),
+                                    text=hours,
+                                    textposition='outside'
+                                ))
+                                
+                                fig.update_layout(
+                                    #title="Study Progress Over Time",
+                                    xaxis_title="Weeks",
+                                    yaxis_title="Hours Studied",
+                                    height=400,
+                                    margin=dict(l=50, r=50, t=30, b=50),
+                                    hovermode= 'x unified',
+                                    showlegend=False,
+                                    plot_bgcolor='rgba(0,0,0,0)',
+                                    paper_bgcolor='rgba(0,0,0,0)'
+                                )
+                                fig.update_xaxes(showgrid=False)
+                                fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
+                                ui.plotly(fig).classes("w-full")
+                            else:
+                                ui.label("Need more weeks of data to display chart").classes("text-center text-gray-500 py-16")
+
+                        #Weekly History Table
+                        with ui.card().classes("p-8 bg-white shadow-lg flex-1"):
+                            ui.label("📊 Weekly History").classes("text-2xl font-bold mb-4")
+
+                            if weeks_data:
+                                # Table headers
+                                columns = [
+                                    {"name": "week", "label": "Week", "field": "week", "align": "left"},
+                                    {"name": "hours", "label": "Hours", "field": "hours", "align": "center"},
+                                    {"name": "sessions", "label": "Sessions", "field": "sessions", "align": "center"},
+                                    {"name": "completion", "label": "Completion", "field": "completion", "align": "center"},
+                                    {"name": "rank", "label": "Rank", "field": "rank", "align": "center"},
+                                ]
+                                
+                                # Format data for table
+                                rows = []
+                                for week in weeks_data:
+                                    rows.append({
+                                        "week": f"{week['week_start'][:10]} to {week['week_end'][:10]}",
+                                        "hours": f"{week['total_hours']}h",
+                                        "sessions": f"{week['completed_sessions']}/{week['total_sessions']}",
+                                        "completion": f"{week['completion_rate']}%",
+                                        "rank": f"#{week['rank']}" if week['rank'] else "N/A"
+                                    })
+                                
+                                ui.table(columns=columns, rows=rows).classes("w-full")
+                            else:
+                                ui.label("No weekly data available yet.").classes("text-gray-500")
+            else:
+                ui.notify("Failed to load weekly stats", type="negative")
+        except Exception as e:
+            ui.notify(f"Error: {str(e)}", type="negative")
+
+    with ui.row().classes("gap-4 mt-8 items-center"):
+        ui.button("🔄 Refresh Stats", on_click=load_weekly_stats).classes("bg-blue-500")
+        ui.button("⬅️ Back to Dashboard", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")).classes("bg-grey-500")        
+
+    await load_weekly_stats() 
