@@ -25,11 +25,12 @@ from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
 
-    # glowing stuff for rank 1
-    # in rank1 animtte it is where it does the pulsing, and colour
-    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
-    # !important overrids other things
-ui.add_head_html("""
+# glowing stuff for rank 1
+# in rank1 animtte it is where it does the pulsing, and colour
+# https://prismic.io/blog/css-text-animations   and got the neon glow #9
+# !important overrids other things
+ui.add_head_html(
+    """
 <style>
     body, html, .nicegui-content, .nicegui-column, .page-container, .q-page {
     margin: 0 !important;
@@ -48,7 +49,8 @@ ui.add_head_html("""
     }
   
 </style>
-""")
+"""
+)
 custom_button_class = "border rounded-full"
 custom_button_style = (
     "width: 235px;"
@@ -72,7 +74,6 @@ card_outline = (
     "background-color: white;"
     "align-items: center;"
     "justify-content: center;"
-  
     "border-radius: 15px; "
     "padding: 20px 20px; "
     "display: flex;"
@@ -83,7 +84,6 @@ welcome_heading = (
     "font-weight: bold;"
     "color: black;"
     "max-width: 100%;"
-    
     "font-size: 3.5rem;"
     "font-family: 'GothamPro Medium', serif;"
     "letter-spacing: 0;"
@@ -106,7 +106,7 @@ login_form_input = (
     "padding: 0 16px;"
 )
 
-right_panel = ( 
+right_panel = (
     "background: linear-gradient(135deg, #5ed5be 0%, #56a6e2 100%);"
     "min-height: 100vh;"
     "width: 35vw;"
@@ -121,7 +121,7 @@ right_panel = (
     "z-index: 2;"
 )
 
-right_panel_h1 = ( 
+right_panel_h1 = (
     "color: white;"
     "font-size: 44px; font-weight: bold; margin-bottom: 16px;"
     "text-align: center;"
@@ -142,16 +142,12 @@ left_panel = (
     "justify-content: center;"
     "align-items: center;"
     "max-width: 65vw;"
-    
 )
 
-left_panel_h2=(
-    "font-family: GothamPro, serif;"
-    "font-size: 1.2rem;"
-)
-#css for the home page ends here
+left_panel_h2 = "font-family: GothamPro, serif;" "font-size: 1.2rem;"
+# css for the home page ends here
 
-#css for the sign up page starts here
+# css for the sign up page starts here
 signup_panel = (
     "background-color: white;"
     "border-radius: 15px;"
@@ -162,19 +158,14 @@ signup_panel = (
     "max-width: 550px;"
     "margin-left:auto;margin-right:auto;"
     "margin-top: 75px;"
-    
-    
 )
-signup_h2=(
+signup_h2 = (
     "font-family: GothamPro, serif;"
     "font-size: 1.5rem;"
     "font-weight: bold;"
     "margin-bottom: 10px;"
 )
-signup_input_style = (
-    "color: goldenrod !important;"
-    "width: 100%;"
-)
+signup_input_style = "color: goldenrod !important;" "width: 100%;"
 
 signup_card_style = (
     "background-color: white;"
@@ -201,7 +192,7 @@ signup_page_bg = (
     "top: 0; right: 0; bottom: 0; left: 0;"
 )
 
-#css for the main page once logged in
+# css for the main page once logged in
 navbar_links_style = (
     "color: white;"
     "font-size: 1rem;"
@@ -232,6 +223,7 @@ load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
 verified_user = None
 private_key = None
+
 
 async def show_admin_password_dialog():
     with ui.dialog() as dialog, ui.card():
@@ -271,7 +263,7 @@ def verify_authenticated_token(
         ui.navigate.to("/")
         return
     token = app.storage.user["auth_token"]
-    if app.storage.user["user_id"] != user_id is True:
+    if app.storage.user["user_id"] != user_id:
         ui.notify("User not Found")
         ui.navigate.to("/")
         return
@@ -478,6 +470,7 @@ async def user_sessions_list(
 
 @ui.page("/")
 async def normal_index(
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
 
@@ -522,30 +515,36 @@ async def normal_index(
         except Exception as e:
             ui.notify(f"Login failed: {e}")
 
-    with ui.element('div').style(left_panel):
+    with ui.element("div").style(left_panel):
         ui.label("Welcome to StudyQuest").style(welcome_heading)
-        
+
         with ui.card().style(card_outline):
             ui.label("Login to your account").style(left_panel_h2)
             email = ui.input(label="Email").style(login_form_input)
             password = ui.input(label="Password", password=True).style(login_form_input)
-            
+
             with ui.row().classes("q-gutter-md"):
-                ui.button("Log in", on_click=log_in, color=None)\
-                    .classes(custom_button_class).style(custom_button_style)
-                ui.button("Forgot Password",
-                        on_click=lambda: ui.navigate.to("/verify_email"))\
-                    .classes(custom_button_class).style(custom_button_style)
-                ui.image("https://img.freepik.com/free-vector/local-tourism-illustration_23-2148587064.jpg?semt=ais_hybrid&w=740&q=80").style("margin-top: 32px; width: 100%; max-width: 480px; border-radius: 18px;")
-        #creating the panel on the far right
-    with ui.element('div').style(right_panel):
+                ui.button("Log in", on_click=log_in, color=None).classes(
+                    custom_button_class
+                ).style(custom_button_style)
+                ui.button(
+                    "Forgot Password", on_click=lambda: ui.navigate.to("/verify_email")
+                ).classes(custom_button_class).style(custom_button_style)
+                ui.image(
+                    "https://img.freepik.com/free-vector/local-tourism-illustration_23-2148587064.jpg?semt=ais_hybrid&w=740&q=80"
+                ).style(
+                    "margin-top: 32px; width: 100%; max-width: 480px; border-radius: 18px;"
+                )
+        # creating the panel on the far right
+    with ui.element("div").style(right_panel):
         ui.label("First Time ?").style(right_panel_h1)
-        ui.label("Sign up to stay focused on your next assignment!").style(right_panel_p)
+        ui.label("Sign up to stay focused on your next assignment!").style(
+            right_panel_p
+        )
         ui.button(
-            "Sign Up",
-            on_click=lambda: ui.navigate.to("/create_account"),
-            icon=None
+            "Sign Up", on_click=lambda: ui.navigate.to("/create_account"), icon=None
         ).classes(custom_button_class).style(custom_button_style)
+
 
 @ui.page("/admin/{user_id}")
 async def index(
@@ -557,7 +556,6 @@ async def index(
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
     try:
-        user = await user_repo.get_by_user_id(user_id)
         verify_authenticated_token(user_id, request, token_repo)
     except Exception as e:
         print(e)
@@ -633,12 +631,12 @@ async def create_user_index(
         password.value = ""
         user_list.refresh()
         ui.navigate.to("/")
-        
+
     with ui.column().classes("mx-auto"):
         vacation = QUESTION[SecurityQuestion.VACATION_PLACE]
         growup = QUESTION[SecurityQuestion.GROW_UP_CITY]
         friend = QUESTION[SecurityQuestion.BEST_FRIEND]
-    with ui.element('div').style(signup_page_bg):
+    with ui.element("div").style(signup_page_bg):
         with ui.element("div").style(signup_panel):
             with ui.card().style(signup_card_style):
                 ui.label("Create Account").style(signup_h2)
@@ -646,8 +644,10 @@ async def create_user_index(
                 with ui.row().classes("w-full items-center px-4"):
                     name = ui.input(label="Name").style(signup_input_style)
                     email = ui.input(label="Email").style(signup_input_style)
-                    password = ui.input(label="Password", password=True).style(signup_input_style)
-        with ui.element('div').style(signup_panel + "margin-bottom: 30px;"):
+                    password = ui.input(label="Password", password=True).style(
+                        signup_input_style
+                    )
+        with ui.element("div").style(signup_panel + "margin-bottom: 30px;"):
             with ui.card().style(signup_card_style):
                 ui.label("Additional Security Questions").style(signup_h2)
                 with ui.row():
@@ -656,12 +656,13 @@ async def create_user_index(
 
                     ui.label(f"2) {growup}")
                     second_ans = ui.input("Answer 2", password=True).classes("w-full")
-                
+
                     ui.label(f"3) {friend}")
                     third_ans = ui.input("Answer 3", password=True).classes("w-full")
 
-                    ui.button(on_click=create, text = "Submit", color=None).classes(custom_button_class).style(custom_button_style)
-                    
+                    ui.button(on_click=create, text="Submit", color=None).classes(
+                        custom_button_class
+                    ).style(custom_button_style)
 
 
 @ui.page("/verify_email")
@@ -690,7 +691,9 @@ async def verify_email_index(
 
         email = ui.input(label="Email")
 
-        ui.button("Reset Password", on_click=verify_email, icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
+        ui.button(
+            "Reset Password", on_click=verify_email, icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
 
@@ -759,16 +762,25 @@ async def forget_password_index(
         ui.button(
             "Reset Password",
             on_click=lambda: reset_password(user),
-            icon="lock_reset", color=None
+            icon="lock_reset",
+            color=None,
         ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
+
 
 @ui.page("/report/{user_id}")
 async def report_index(
     user_id: str,
+    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
+    token_repo: TokenRepository = Depends(get_token_repository),
 ):
+
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         ui.notify("User not found")
@@ -783,6 +795,8 @@ async def report_index(
             "Back to Main Page",
             on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
         )
+
+
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
@@ -793,8 +807,9 @@ async def user_main_index(
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
+    user = await user_repo.get_by_user_id(user_id)
+
     try:
-        user = await user_repo.get_by_user_id(user_id)
         verify_authenticated_token(user_id, request, token_repo)
     except Exception as e:
         print(e)
@@ -817,6 +832,7 @@ async def user_main_index(
         app.storage.user.pop("email")
         await notify_success()
         ui.navigate.to("/")
+
     async def create_private_room():
         try:
             project_name = project_name_input.value
@@ -888,7 +904,7 @@ async def user_main_index(
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-    #creating a new card and labels + buttons
+    # creating a new card and labels + buttons
     # with ui.row().classes("mx-auto").style("justify-content: center; align-items: center;").style(card_outline):
     #     with ui.card().classes("mx-auto ").style(card_main_page_style):
     #         ui.label("Timer").classes("text-xl font-bold")
@@ -896,25 +912,38 @@ async def user_main_index(
     #         ui.button("End Timer",on_click=lambda: stop_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
     user_id = str(user.id)
     with ui.card().classes("mx-auto").style(card_main_page_style):
-            ui.label("Join Room").classes("text-xl font-bold")
-            room_code_input = ui.input(placeholder="Enter 4 digit room code").style(login_form_input)
-            ui.button("Join Room", on_click=join_room, color=None).classes(custom_button_class).style(custom_button_style)
-            ui.label("Create Room").classes("text-xl font-bold")
-            project_name_input = ui.input(placeholder="What is your room name?").style(login_form_input)
-            ui.button("Create Room", on_click=create_private_room, color=None).classes(custom_button_class).style(custom_button_style)
+        ui.label("Join Room").classes("text-xl font-bold")
+        room_code_input = ui.input(placeholder="Enter 4 digit room code").style(
+            login_form_input
+        )
+        ui.button("Join Room", on_click=join_room, color=None).classes(
+            custom_button_class
+        ).style(custom_button_style)
+        ui.label("Create Room").classes("text-xl font-bold")
+        project_name_input = ui.input(placeholder="What is your room name?").style(
+            login_form_input
+        )
+        ui.button("Create Room", on_click=create_private_room, color=None).classes(
+            custom_button_class
+        ).style(custom_button_style)
 
-    
-
-    with ui.header().style("background: linear-gradient(90deg,#5ed5be, #56a6e2); color:white;"):
-        ui.label("Navbar").style("font-size:1.3rem; font-weight:bold; margin-right:40px; color:white;")
+    with ui.header().style(
+        "background: linear-gradient(90deg,#5ed5be, #56a6e2); color:white;"
+    ):
+        ui.label("Navbar").style(
+            "font-size:1.3rem; font-weight:bold; margin-right:40px; color:white;"
+        )
 
         ui.link("User Account", f"/user_account/{user_id}").style(navbar_links_style)
         ui.link("Leaderboard", f"/leaderboard/{user_id}").style(navbar_links_style)
         ui.link("Friends", f"/friends_page/{user_id}").style(navbar_links_style)
         ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
-        ui.button("Log Out", on_click=log_out, color=None).style(navbar_links_style).classes("absolute top-0 right-0 m-4")
+        ui.button("Log Out", on_click=log_out, color=None).style(
+            navbar_links_style
+        ).classes("absolute top-0 right-0 m-4")
 
-#creating the new page for the private room
+
+# creating the new page for the private room
 @ui.page("/room/{room_code}/{user_id}")
 async def room_page_index(
     room_code: str,
@@ -931,14 +960,6 @@ async def room_page_index(
     except Exception as e:
         print(e)
     rooms = app.storage.general.get("rooms", {})
-
-    # Authentication Check
-    # token = await token_repo.get_token_by_user_id(user_id)
-    # is_token_valid = token_repo.use_token(token, request.client.host, True)
-    # if is_token_valid is not None:
-    #     ui.notify("Unauthorized user or session expired.")
-    #     ui.navigate.to("/")
-    #     return
 
     def tick():
         nonlocal timer
@@ -1110,7 +1131,10 @@ async def manage_user_account_index(
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
-    verify_authenticated_token(user_id, request, token_repo)
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
 
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
@@ -1140,12 +1164,12 @@ async def manage_user_account_index(
         ui.label("Delete user").classes("text-xl font-bold")
         ui.image(avatar)
         ui.button(
-            "Delete user",
-            on_click=lambda: delete_user(),
-            icon="lock_reset", color=None
+            "Delete user", on_click=lambda: delete_user(), icon="lock_reset", color=None
         ).classes(custom_button_class).style(custom_button_style)
         ui.button(
-            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"), color=None
+            "Update User",
+            on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"),
+            color=None,
         ).classes(custom_button_class).style(custom_button_style)
     with ui.column().classes("gap-2 items-center"):
         ui.button(
@@ -1166,7 +1190,10 @@ async def user_update_index(
     user = await user_repo.get_by_user_id(user_id)
     token = await token_repo.get_token_by_user_id(user_id)
 
-    # verify_authenticated_token(user_id, request, token_repo)
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
 
     async def update_user():
         payload = {
@@ -1215,9 +1242,7 @@ async def user_update_index(
         new_password = ui.input(label="New Password", password=True)
         confirm_new_password = ui.input(label="Confirm New Password", password=True)
         ui.button(
-            "Update user",
-            on_click=lambda: update_user(),
-            icon="lock_reset", color=None
+            "Update user", on_click=lambda: update_user(), icon="lock_reset", color=None
         ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/")
     with ui.card().classes("mx-auto mt-8"):
@@ -1231,10 +1256,20 @@ async def user_update_index(
 
 
 @ui.page("/leaderboard/{user_id}")
-async def leaderboard_page(user_id: str):
+async def leaderboard_page(
+    user_id: str,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
     """Making leaderboard page that we can connect to, and shows global page"""
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     # need this like the start timerm since it has to grab the leaderboard
+
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
+
     async with httpx.AsyncClient(base_url=BASE_URL) as client:
         resp = await client.get("/v2/leaderboard")
 
@@ -1243,7 +1278,6 @@ async def leaderboard_page(user_id: str):
         return
     # get the json that is the same that is outputted in our endpoint
     data = resp.json().get("leaderboard", [])
-
 
     # ===== Rank font scaling =====
     def rank_size(rank: int) -> str:
@@ -1329,12 +1363,21 @@ async def leaderboard_page(user_id: str):
 # --------------------------------------------------------------------------------------------
 #  WORK ON ALL OF THIS
 @ui.page("/friends_page/{user_id}")
-async def friends_page(user_id: str):
+async def friends_page(
+    user_id: str,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
     ui.label("Friendship Page").classes(
         "text-4xl font-bold text-black-300 tracking-wide mx-auto mb-8"
     )
+
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
 
     with ui.row().classes("w-full justify-center gap-10"):
         # main container for left side
