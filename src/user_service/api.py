@@ -18,6 +18,11 @@ from .models.token import get_token_repository, TokenRepository
 from fastapi import UploadFile, File
 from fastapi.responses import FileResponse
 from src.event_service.event_routes import router as events_router
+from src.event_service.weekly_stats_repository import(
+    WeeklyStatsRepository, 
+    get_weekly_stats_repository
+)
+from src.event_service.weekly_reports_routes import router as weekly_report_router
 
 from .models.friendships import (
     get_friendship_repository,
@@ -129,7 +134,8 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
 app.include_router(events_router)
 # include analytics routes
 app.include_router(analytics_router)
-
+#include weekly report routes
+app.include_router(weekly_report_router)
 
 # Send friend request
 @app.post("/friend-request/")
@@ -866,6 +872,77 @@ async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
 
 
 active_sessions = {}
+
+@app.post("/v2/users/{user_id}/start-timer")
+async def start_timer(
+    user_id: str,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+):
+    # starting a study timenr and logging start time
+
+    # check if the user exts by getting by id
+    # if it doesnt exist return error message
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": f"User with ID {user_id} not found"}
+
+    # if the user is in the active sessions thing, then that means timer is created and dont create a new one
+    if user_id in active_sessions:
+        response.status_code = 400
+        return {"detail": f"Timer already running for user {user.name}"}
+
+    # run the session and recored the start time
+    active_sessions[user_id] = datetime.now()
+    return {"detail": f"Started timer for user {user.name}"}
+
+
+@app.post("/v2/users/{user_id}/stop-timer")
+async def stop_timer(
+    user_id: str,
+    response: Response,
+    user_repo: UserRepository = Depends(get_user_repository),
+    weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
+):
+    # this function will stop the time, and increment the total_minutes
+
+    # check if the user ecists
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        response.status_code = 404
+        return {"detail": f"User with ID {user_id} not found"}
+
+    # check if the user has a timer active in our active_sessions
+    if user_id not in active_sessions:
+        response.status_code = 400
+        return {"detail": f"No active timer found for user {user.name}"}
+
+    # actually calculate the time, by getting time - the time it first started in start_timer
+    # create a variable that I can subtract from, by grabbing the start time
+    start_time = active_sessions.pop(user_id)
+    elapsed_seconds = int((datetime.now() - start_time).total_seconds())
+    elapsed_minutes = int (elapsed_seconds / 60)
+
+    if elapsed_minutes < 1:
+        response.status_code = 400
+        return 
+        {
+            "detail": f"Timer too short. Ran for {elapsed_seconds} seconds, need at least 60 seconds (1 minute)."
+        }
+
+    # update the user by calling our increment minutes function
+    updated_user = user_repo.increment_minutes(user_id, elapsed_seconds)
+
+    #To Track Weekly Stats
+    weekly_repo.add_minutes_to_week(uuid.UUID(user_id), elapsed_minutes)
+    weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
+
+    return {
+        "detail": f"Stopped timer for {user.name}. Added {elapsed_seconds} seconds.",
+        "elapsed_minutes": elapsed_minutes,
+        "total_minutes": round(updated_user.total_seconds / 60, 1),
+    }
 
 
 @app.get("/v2/leaderboard")

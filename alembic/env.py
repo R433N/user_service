@@ -9,6 +9,8 @@ from sqlalchemy import pool
 from user_service.models.user import Base
 from alembic import context
 
+
+
 from dotenv import load_dotenv
 import os
 # this is the Alembic Config object, which provides
