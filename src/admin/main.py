@@ -179,7 +179,6 @@ async def user_sessions_list(
     study_session_repo: StudySessionRepository,
     user_repo: UserRepository,
 ) -> None:
-    # session_models = await study_session_repo.list_sessions_by_user(user_id)
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
     user = await user_repo.get_by_user_id(user_id)
