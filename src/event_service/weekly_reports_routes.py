@@ -111,8 +111,9 @@ async def get_weekly_report(
             "completion_rate_change": round(completion_rate - previous_completion_rate, 1),
         },
         "all_time": {
-            "total_minutes": user.total_minutes,
-            "total_hours": round(user.total_minutes / 60, 2),
+            "total_minutes": user.total_seconds,
+            #"total_hours": round(user.total_minutes / 60, 2),
+            "total_hours": round(user.total_seconds / 3600, 2)
         }
     }       
 
