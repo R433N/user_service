@@ -4,8 +4,11 @@ from fastapi import Depends
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from user_service.models.user import Base
+from user_service.models.room import Room
 from sqlalchemy import (
+    func,
     insert,
+    select,
     update,
     Column,
     UUID,
@@ -26,6 +29,9 @@ class StudySession(Base):
     end_time = Column(DateTime, nullable=False)
     status = Column(Integer, nullable=False)
     created_time = Column(DateTime, nullable=False)
+
+
+base_time = 30
 
 
 class StudySessionRepository:
@@ -61,6 +67,92 @@ class StudySessionRepository:
             return result
         except Exception as e:
             print(e)
+
+    def count_completed_sessions(self, user_id):
+        try:
+            stmt = (
+                select(func.count())
+                .select_from(StudySession)
+                .where(
+                    StudySession.user_id == user_id,
+                    StudySession.status == 2,
+                )
+            )
+            result = self.session.execute(stmt).scalar_one()
+            return result
+        except Exception as e:
+            print(e)
+            return 0
+
+    def get_next_session_duration(self, user_id):
+        completed_session_num = self.count_completed_sessions(user_id)
+        stmt = (
+            select(func.count())
+            .select_from(StudySession)
+            .where(
+                StudySession.user_id == user_id,
+            )
+        )
+        totoal_session_num = self.session.execute(stmt).scalar_one()
+
+        if completed_session_num <= 0:
+            return base_time
+
+        if not completed_session_num or completed_session_num <= 0:
+            return base_time
+
+        ratio = completed_session_num / totoal_session_num
+
+        scale = 0.5 + ratio
+
+        minutes = int(base_time * scale)
+
+        return minutes
+
+    def complete_session(self, user_id, room_id):
+        stmt = (
+            update(StudySession)
+            .where(
+                StudySession.user_id == user_id,
+                StudySession.room_id == room_id,
+                StudySession.status == 1,
+            )
+            .values(
+                status=2,
+                end_time=datetime.now(timezone.utc),
+            )
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
+
+    def update_status(self, user_id, room_id, status):
+        stmt = (
+            update(StudySession)
+            .where(
+                StudySession.status == 0,
+                StudySession.user_id == uuid.UUID(user_id),
+                StudySession.room_id == room_id,
+            )
+            .values(status=status, start_time=datetime.now(timezone.utc))
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
+
+    async def list_sessions_by_user(self, user_id):
+        stmt = select(StudySession).where(StudySession.user_id == uuid.UUID(user_id))
+        result = self.session.execute(stmt)
+        return result.scalars().all()
+
+    async def list_with_room_by_user(self, user_id):
+        stmt = (
+            select(StudySession, Room)
+            .join(Room, StudySession.room_id == Room.id)
+            .where(StudySession.user_id == uuid.UUID(user_id))
+        )
+        result = self.session.execute(stmt)
+        return result.all()
 
 
 def get_study_session_repository(

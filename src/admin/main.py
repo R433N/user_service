@@ -1,3 +1,4 @@
+import uuid
 from fastapi import Depends, Request
 from nicegui import ui, app, events
 import logging
@@ -25,12 +26,214 @@ from user_service.models.study_session import (
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
+
+    # glowing stuff for rank 1
+    # in rank1 animtte it is where it does the pulsing, and colour
+    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
+    # !important overrids other things
+ui.add_head_html("""
+<style>
+    body, html, .nicegui-content, .nicegui-column, .page-container, .q-page {
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    }
+    @keyframes pulse-glow {
+        0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+        50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
+        100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+    }
+    .rank1-animate {
+        animation: pulse-glow 1.7s infinite ease-in-out;
+        color: #FFD700 !important;
+        font-weight: 900 !important;
+    }
+  
+</style>
+""")
+custom_button_class = "border rounded-full"
+custom_button_style = (
+    "width: 235px;"
+    "height: 54px;"
+    "background-color: #28b498;"
+    "border-radius: 30px;"
+    "outline: 0;"
+    "border: none;"
+    "cursor: pointer;"
+    "align-items: center;"
+    "justify-content: center;"
+    "color: #fff;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "line-height: 16px;"
+    "text-align: center;"
+    "margin: 32px 0;"
+)
+
+card_outline = (
+    "background-color: white;"
+    "align-items: center;"
+    "justify-content: center;"
+  
+    "border-radius: 15px; "
+    "padding: 20px 20px; "
+    "display: flex;"
+    "max-width: 750px;"
+)
+
+welcome_heading = (
+    "font-weight: bold;"
+    "color: black;"
+    "max-width: 100%;"
+    
+    "font-size: 3.5rem;"
+    "font-family: 'GothamPro Medium', serif;"
+    "letter-spacing: 0;"
+    "line-height: 64px;"
+    "margin: 0 0 16px;"
+    "text-align: center;"
+)
+
+login_form_input = (
+    "box-sizing: border-box;"
+    "width: 100%;"
+    "height: 48px;"
+    "background: #eef5f3;"
+    "outline: 0;"
+    "border: none;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "border-radius: 20px;"
+    "color: #88908e;"
+    "padding: 0 16px;"
+)
+
+right_panel = ( 
+    "background: linear-gradient(135deg, #5ed5be 0%, #56a6e2 100%);"
+    "min-height: 100vh;"
+    "width: 35vw;"
+    "position: fixed;"
+    "top: 0;"
+    "right: 0;"
+    "display: flex;"
+    "flex-direction: column;"
+    "justify-content: center;"
+    "align-items: center;"
+    "box-shadow: -2px 0 24px rgba(0,0,0,0.07);"
+    "z-index: 2;"
+)
+
+right_panel_h1 = ( 
+    "color: white;"
+    "font-size: 44px; font-weight: bold; margin-bottom: 16px;"
+    "text-align: center;"
+    "font-weight: 700;"
+)
+
+right_panel_p = (
+    "color: white;"
+    "font-size: 20px;"
+    "text-align: center;"
+    "margin-bottom: 32px;"
+    "max-width: 80%;"
+)
+
+left_panel = (
+    "margin-left: 10vw;"
+    "margin-top: 1vw;"
+    "justify-content: center;"
+    "align-items: center;"
+    "max-width: 65vw;"
+    
+)
+
+left_panel_h2=(
+    "font-family: GothamPro, serif;"
+    "font-size: 1.2rem;"
+)
+#css for the home page ends here
+
+#css for the sign up page starts here
+signup_panel = (
+    "background-color: white;"
+    "border-radius: 15px;"
+    "padding: 20px;"
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);"
+    "justify-content: center;"
+    "align-items: center;"
+    "max-width: 550px;"
+    "margin-left:auto;margin-right:auto;"
+    "margin-top: 75px;"
+    
+    
+)
+signup_h2=(
+    "font-family: GothamPro, serif;"
+    "font-size: 1.5rem;"
+    "font-weight: bold;"
+    "margin-bottom: 10px;"
+)
+signup_input_style = (
+    "color: goldenrod !important;"
+    "width: 100%;"
+)
+
+signup_card_style = (
+    "background-color: white;"
+    "align-items: center;"
+    "justify-content: center;"
+    "border: 1px solid goldenrod;"
+    "border-radius: 15px; "
+    "padding: 20px 20px; "
+    "display: flex;"
+    "max-width: 750px;"
+)
+signup_page_bg = (
+    "background-image: url('https://img.freepik.com/free-vector/gradient-green-color-background-modern-abstract-designs-liquid_343694-2343.jpg');"
+    "background-size: cover;"
+    "background-position: center;"
+    "background-repeat: no-repeat;"
+    "min-height: 100vh;"
+    "width: 100vw;"
+    "height: 150vh;"
+    "max-width: 100%;"
+    "margin: 0;"
+    "padding: 0;"
+    "position: absolute;"
+    "top: 0; right: 0; bottom: 0; left: 0;"
+)
+
+#css for the main page once logged in
+navbar_links_style = (
+    "color: white;"
+    "font-size: 1rem;"
+    "font-family: 'GothamPro Medium', serif;"
+    "text-decoration: none;"
+    "background: none;"
+    "border: none;"
+    "cursor: pointer;"
+    "padding: 0 16px;"
+    "outline: none;"
+    "display: inline;"
+)
+
+card_main_page_style = (
+    "background-color: white;"
+    "padding: 20px;"
+    "border-radius: 15px;"
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);"
+    "width: 20vw;"
+    "height: 60vh;"
+    "justify-content: center;"
+    "align-items: flex-start;"
+    "margin-top: 50px;"
+)
+
 logger = logging.getLogger("uvicorn.error")
 load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
 verified_user = None
 private_key = None
-
 
 async def show_admin_password_dialog():
     with ui.dialog() as dialog, ui.card():
@@ -168,16 +371,129 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
     table.set_selection("multiple")
 
 
+def format_time(dt):
+    if not dt:
+        return "-"
+    return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+@ui.refreshable
+async def user_sessions_list(
+    user_id: str,
+    study_session_repo: StudySessionRepository,
+    user_repo: UserRepository,
+) -> None:
+    # session_models = await study_session_repo.list_sessions_by_user(user_id)
+    pairs = await study_session_repo.list_with_room_by_user(user_id)
+    rows = []
+    user = await user_repo.get_by_user_id(user_id)
+
+    for session, room in pairs:
+        status_map = {
+            0: "Not started",
+            1: "In progress",
+            2: "Completed",
+        }
+        status_val = getattr(session, "status", 0)
+        status_text = status_map.get(status_val, "Unknown")
+        start_dt = getattr(session, "start_time", None)
+        end_dt = getattr(session, "end_time", None)
+
+        if start_dt and end_dt:
+            delta = end_dt - start_dt
+            total_seconds = int(delta.total_seconds())
+
+            total_time_display = format_seconds(total_seconds)
+
+        else:
+            total_seconds = None
+
+        rows.append(
+            {
+                "id": str(session.id),
+                "status": status_text,
+                "start_time": format_time(getattr(session, "start_time", None)),
+                "end_time": format_time(getattr(session, "end_time", None)),
+                "study_time": total_time_display,
+                "room_code": getattr(
+                    room, "session_code", getattr(room, "code", "N/A")
+                ),
+                "room_name": getattr(room, "project_name", "N/A"),
+            }
+        )
+
+    ui.label(f"{user.name}'s Study Sessions")
+
+    columns = [
+        {
+            "name": "id",
+            "label": "Session ID",
+            "field": "id",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "status",
+            "label": "Status",
+            "field": "status",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "start_time",
+            "label": "Start Time",
+            "field": "start_time",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "end_time",
+            "label": "End Time",
+            "field": "end_time",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "study_time",
+            "label": "Study Time",
+            "field": "study_time",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "room_code",
+            "label": "Room Code",
+            "field": "room_code",
+            "required": True,
+            "align": "left",
+        },
+        {
+            "name": "room_name",
+            "label": "Room Name",
+            "field": "room_name",
+            "required": True,
+            "align": "left",
+        },
+    ]
+    table = ui.table(columns=columns, rows=rows, row_key="id")
+    table.set_selection("multiple")
+
+
 @ui.page("/")
 async def normal_index(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
+
     async def log_in() -> None:
         try:
             user = await user_repo.get_by_email(email.value)
+            if user is None:
+                ui.notify("User does not exisits. Please try again!")
+                return
             if not user.email or not user.password:
                 ui.notify("Empty email or password")
                 return
+
             result = await user_repo.log_in(email=email.value, password=password.value)
             if not result:
                 ui.notify("Invalid password")
@@ -200,7 +516,8 @@ async def normal_index(
                 app.storage.user["name"] = user.name
                 app.storage.user["email"] = user.email
 
-                ui.notify("signed in")
+                ui.notify(f"Signed in. Welcome {user.name}!")
+                await asyncio.sleep(1.5)
                 ui.navigate.to(f"/user_main/{str(user.id)}")
             else:
                 ui.notify("Fail")
@@ -208,24 +525,30 @@ async def normal_index(
         except Exception as e:
             ui.notify(f"Login failed: {e}")
 
-    with ui.column().classes("mx-auto"):
-        email = ui.input(label="Email")
-        password = ui.input(label="Password", password=True)
-        ui.button("Log in", on_click=log_in, icon="login")
+    with ui.element('div').style(left_panel):
+        ui.label("Welcome to StudyQuest").style(welcome_heading)
+        
+        with ui.card().style(card_outline):
+            ui.label("Login to your account").style(left_panel_h2)
+            email = ui.input(label="Email").style(login_form_input)
+            password = ui.input(label="Password", password=True).style(login_form_input)
+            
+            with ui.row().classes("q-gutter-md"):
+                ui.button("Log in", on_click=log_in, color=None)\
+                    .classes(custom_button_class).style(custom_button_style)
+                ui.button("Forgot Password",
+                        on_click=lambda: ui.navigate.to("/verify_email"))\
+                    .classes(custom_button_class).style(custom_button_style)
+                ui.image("https://img.freepik.com/free-vector/local-tourism-illustration_23-2148587064.jpg?semt=ais_hybrid&w=740&q=80").style("margin-top: 32px; width: 100%; max-width: 480px; border-radius: 18px;")
+        #creating the panel on the far right
+    with ui.element('div').style(right_panel):
+        ui.label("First Time ?").style(right_panel_h1)
+        ui.label("Sign up to stay focused on your next assignment!").style(right_panel_p)
         ui.button(
-            "Create Account",
+            "Sign Up",
             on_click=lambda: ui.navigate.to("/create_account"),
-            icon="create",
-        )
-        ui.button(
-            "Forget Password",
-            on_click=lambda: ui.navigate.to("/verify_email"),
-            icon="lock_reset",
-        )
-
-
-messages = []
-
+            icon=None
+        ).classes(custom_button_class).style(custom_button_style)
 
 @ui.page("/admin/{user_id}")
 async def index(
@@ -312,31 +635,36 @@ async def create_user_index(
         email.value = ""
         password.value = ""
         user_list.refresh()
-
+        ui.navigate.to("/")
+        
     with ui.column().classes("mx-auto"):
         vacation = QUESTION[SecurityQuestion.VACATION_PLACE]
         growup = QUESTION[SecurityQuestion.GROW_UP_CITY]
         friend = QUESTION[SecurityQuestion.BEST_FRIEND]
-        ui.label("Create Account")
+    with ui.element('div').style(signup_page_bg):
+        with ui.element("div").style(signup_panel):
+            with ui.card().style(signup_card_style):
+                ui.label("Create Account").style(signup_h2)
 
-        with ui.row().classes("w-full items-center px-4"):
-            name = ui.input(label="Name")
-            email = ui.input(label="Email")
-            password = ui.input(label="Password", password=True)
-            ui.label("Answer security questions").classes("w-full")
+                with ui.row().classes("w-full items-center px-4"):
+                    name = ui.input(label="Name").style(signup_input_style)
+                    email = ui.input(label="Email").style(signup_input_style)
+                    password = ui.input(label="Password", password=True).style(signup_input_style)
+        with ui.element('div').style(signup_panel + "margin-bottom: 30px;"):
+            with ui.card().style(signup_card_style):
+                ui.label("Additional Security Questions").style(signup_h2)
+                with ui.row():
+                    ui.label(f"1) {vacation}")
+                    first_ans = ui.input("Answer 1", password=True).classes("w-full")
 
-        with ui.row():
-            ui.label(f"1) {vacation}")
-            first_ans = ui.input("Answer 1", password=True).classes("w-full")
-        with ui.row():
-            ui.label(f"2) {growup}")
-            second_ans = ui.input("Answer 2", password=True).classes("w-full")
-        with ui.row():
-            ui.label(f"3) {friend}")
-            third_ans = ui.input("Answer 3", password=True).classes("w-full")
+                    ui.label(f"2) {growup}")
+                    second_ans = ui.input("Answer 2", password=True).classes("w-full")
+                
+                    ui.label(f"3) {friend}")
+                    third_ans = ui.input("Answer 3", password=True).classes("w-full")
 
-            ui.button(on_click=create, icon="add")
-            ui.link("Back to login", "/")
+                    ui.button(on_click=create, text = "Submit", color=None).classes(custom_button_class).style(custom_button_style)
+                    
 
 
 @ui.page("/verify_email")
@@ -344,6 +672,7 @@ async def verify_email_index(
     user_repo: UserRepository = Depends(get_user_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
+
     async def verify_email():
         try:
             if not email.value:
@@ -364,7 +693,7 @@ async def verify_email_index(
 
         email = ui.input(label="Email")
 
-        ui.button("Reset Password", on_click=verify_email, icon="lock_reset")
+        ui.button("Reset Password", on_click=verify_email, icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
 
@@ -433,11 +762,30 @@ async def forget_password_index(
         ui.button(
             "Reset Password",
             on_click=lambda: reset_password(user),
-            icon="lock_reset",
-        )
+            icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
+@ui.page("/report/{user_id}")
+async def report_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        ui.notify("User not found")
+        ui.navigate.to("/")
+        return
 
+    with ui.column().classes("mx-auto"):
+        # tailwind
+        await user_sessions_list(user_id, study_session_repo, user_repo)
+    with ui.column().classes("gap-2 items-center mt-4"):
+        ui.button(
+            "Back to Main Page",
+            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+        )
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
@@ -472,27 +820,6 @@ async def user_main_index(
         app.storage.user.pop("email")
         await notify_success()
         ui.navigate.to("/")
-
-    with ui.card().classes("mx-auto"):
-        user_id = str(user.id)
-        ui.button(
-            "User Account",
-            on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
-        )
-        ui.button("Log Out", on_click=lambda: log_out())
-        ui.button(
-            "Leaderboard", on_click=lambda: ui.navigate.to(f"/leaderboard/{user_id}")
-        )
-        ui.button(
-            "Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}")
-        )
-        ui.button(
-            "Weekly Stats", on_click=lambda: ui.navigate.to(f"/weekly_stats/{user_id}")
-        )
-
-
-        # writing for issue (privroom)
-
     async def create_private_room():
         try:
             project_name = project_name_input.value
@@ -507,15 +834,21 @@ async def user_main_index(
                 room_code = str(random.randint(1000, 9999))
 
             # create rooms and give host priorities
+            total_time = 60 * study_session_repo.get_next_session_duration(user_id)
+            room_id = room_repo.create_room(user_id, room_code, project_name)
             rooms[room_code] = {
+                "room_id": room_id,
                 "host_id": user_id,
                 "participants": {user_id: user.name},
+                "status": {user_id: 0},
                 "timer_state": "stopped",
                 "start_time": None,
-                "duration_time": 30,
+                "total_time": total_time,
+                "study_session_status": 0,
+                "remaining_seconds": total_time,
             }
             app.storage.general["rooms"] = rooms
-            room_id = room_repo.create_room(user_id, room_code, project_name)
+
             study_session_repo.create(
                 user_id,
                 room_id,
@@ -546,6 +879,7 @@ async def user_main_index(
             room_id,
         )
         room_data["participants"][user_id] = user.name
+        room_data["status"][user_id] = 0
         app.storage.general["rooms"] = rooms
         dispatcher.dispatch(
             "room_joined",
@@ -557,18 +891,34 @@ async def user_main_index(
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-    # creating a new card and labels + buttons
-    with ui.card().classes("mx-auto"):
-        ui.label("Join Room").classes("text-xl font-bold")
-        room_code_input = ui.input(placeholder="Enter 4 digit room code")
-        ui.button("Join Room", on_click=join_room, icon="lock_reset")
-    with ui.card().classes("max-auto"):
-        ui.label("Create Room").classes("text-xl font-bold")
-        project_name_input = ui.input(placeholder="What is your room name?")
-        ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
+    #creating a new card and labels + buttons
+    # with ui.row().classes("mx-auto").style("justify-content: center; align-items: center;").style(card_outline):
+    #     with ui.card().classes("mx-auto ").style(card_main_page_style):
+    #         ui.label("Timer").classes("text-xl font-bold")
+    #         ui.button("Start Timer",on_click=lambda: start_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
+    #         ui.button("End Timer",on_click=lambda: stop_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
+    user_id = str(user.id)
+    with ui.card().classes("mx-auto").style(card_main_page_style):
+            ui.label("Join Room").classes("text-xl font-bold")
+            room_code_input = ui.input(placeholder="Enter 4 digit room code").style(login_form_input)
+            ui.button("Join Room", on_click=join_room, color=None).classes(custom_button_class).style(custom_button_style)
+            ui.label("Create Room").classes("text-xl font-bold")
+            project_name_input = ui.input(placeholder="What is your room name?").style(login_form_input)
+            ui.button("Create Room", on_click=create_private_room, color=None).classes(custom_button_class).style(custom_button_style)
 
+    
 
-# creating the new page for the private room
+    with ui.header().style("background: linear-gradient(90deg,#5ed5be, #56a6e2); color:white;"):
+        ui.label("Navbar").style("font-size:1.3rem; font-weight:bold; margin-right:40px; color:white;")
+
+        ui.link("User Account", f"/user_account/{user_id}").style(navbar_links_style)
+        ui.link("Leaderboard", f"/leaderboard/{user_id}").style(navbar_links_style)
+        ui.link("Friends", f"/friends_page/{user_id}").style(navbar_links_style)
+        ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
+        ui.link("Weekly Stats", f"/weekly_stats/{user_id}").style(navbar_links_style)
+        ui.button("Log Out", on_click=log_out, color=None).style(navbar_links_style).classes("absolute top-0 right-0 m-4")
+
+#creating the new page for the private room
 @ui.page("/room/{room_code}/{user_id}")
 async def room_page_index(
     room_code: str,
@@ -576,52 +926,116 @@ async def room_page_index(
     request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
     room_repo: RoomRepository = Depends(get_room_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
-    # try:
-    #     verify_authenticated_token(user_id, request, token_repo)
-    # except Exception as e:
-    #     print(e)
+    try:
+        verify_authenticated_token(user_id, request, token_repo)
+    except Exception as e:
+        print(e)
+    rooms = app.storage.general.get("rooms", {})
 
     # Authentication Check
-    token = await token_repo.get_token_by_user_id(user_id)
-    is_token_valid = token_repo.use_token(token, request.client.host, True)
-    if is_token_valid is not None:
-        ui.notify("Unauthorized user or session expired.")
-        ui.navigate.to("/")
+    # token = await token_repo.get_token_by_user_id(user_id)
+    # is_token_valid = token_repo.use_token(token, request.client.host, True)
+    # if is_token_valid is not None:
+    #     ui.notify("Unauthorized user or session expired.")
+    #     ui.navigate.to("/")
+    #     return
+
+    def tick():
+        nonlocal timer
+        rooms = app.storage.general.get("rooms", {})
+        remaining_seconds = rooms[room_code]["remaining_seconds"]
+        status = rooms[room_code]["study_session_status"]
+        if status == 0:
+            return
+        if status == 1:
+            if remaining_seconds <= 0:
+                timer.active = False
+                ui.notify("Time is up!")
+                return
+            remaining_seconds -= 1
+            rooms[room_code]["remaining_seconds"] = remaining_seconds
+            show_ui.refresh()
         return
+
+    def state_time():
+        rooms = app.storage.general.get("rooms", {})
+        if room_code not in rooms:
+            ui.notify("Room not found or has been ended.")
+            ui.navigate.to("/")
+            return
+
+        host_status = rooms[room_code]["study_session_status"]
+        user_status = rooms[room_code]["status"][user_id]
+        if host_status == 1 and user_status == 1:
+            tick()
+
+    ui.timer(1, state_time, active=True)
+
+    ui.button("Reload", on_click=lambda: show_ui.refresh())
 
     async def start_timer(user):
         try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/start-timer")
-            if resp.is_success:
-                dispatcher.dispatch("timer_started", user_id)
-                ui.notify("Started Timer")
-            else:
-                ui.notify("Fail")
+            if uuid.UUID(user_id) != user.id:
+                ui.notify("You are not the host")
+                return
+
+            app.storage.user
+            rooms = app.storage.general.get("rooms", {})
+            if room_code not in rooms:
+                ui.notify("Room not found or has been ended.")
+                ui.navigate.to("/")
+                return
+
+            rooms[room_code]["study_session_status"] = 1
+            participants = rooms[room_code]["participants"]
+            room_id = rooms[room_code]["room_id"]
+            for participant_id in participants:
+                study_session_repo.update_status(participant_id, room_id, 1)
+
+                rooms[room_code]["status"][participant_id] = 1
+            room_repo.update_start_time(user_id, room_id, 1)
+            dispatcher.dispatch("timer_started", user_id)
+            ui.notify("Start Timer")
+
         except Exception as e:
             ui.notify(e)
 
     async def stop_timer(user):
         try:
-            async with httpx.AsyncClient(base_url=BASE_URL) as client:
-                resp = await client.post(f"/v2/users/{str(user.id)}/stop-timer")
-            if resp.is_success:
-                data = resp.json()
-                added_seconds = data.get("elapsed_minutes")  # SECONDS
-                total_seconds = data.get("total_minutes")  # SECONDS
-                dispatcher.dispatch(
-                    "timer_stopped",
-                    user_id,
-                    added_minutes=added_seconds,
-                    total_minutes=total_seconds,
-                )
-                msg = f"Timer stopped. Added {added_seconds} seconds. Total: {total_seconds} seconds."
-                ui.notify(msg)
+            rooms = app.storage.general.get("rooms", {})
+
+            if room_code not in rooms:
+                ui.notify("Room not found or has been ended.")
+                ui.navigate.to("/")
+                return
+
+            room = rooms[room_code]
+            timer.active = False
+            is_host_now = room["host_id"] == str(user.id)
+            rooms[room_code]["status"][user_id] = 2
+            room_id = rooms[room_code]["room_id"]
+            study_session_repo.complete_session(user_id, room_id)
+
+            if is_host_now:
+                room["study_session_status"] = 0
+                ui.notify("Stop Timer")
+                if timer is not None:
+                    timer.active = False
             else:
-                ui.notify("No Timer to End. Please Start a Timer.")
+                if timer is not None:
+                    timer.active = False
+                    ui.notify("Stop Timer")
+                    study_session_repo.complete_session(user_id, room_id)
+
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            total_seconds = rooms[room_code]["total_time"]
+            # In seconds
+            study_time = total_seconds - remaining_seconds
+            user_repo.increment_minutes(user_id, study_time)
         except Exception as e:
             ui.notify(e)
 
@@ -635,9 +1049,16 @@ async def room_page_index(
             return
 
         room_data = rooms[room_code]
-
         is_host = room_data["host_id"] == user_id  # noqa: F841
-        # duration = room_data.get("duration_time", 30)
+
+        def format_time(seconds: int) -> str:
+            m, s = divmod(seconds, 60)
+            return f"{m:02d}:{s:02d}"
+
+        if rooms[room_code]["study_session_status"] == 1:
+            timer.active = True  # noqa: F821
+
+        timer = ui.timer(1.0, tick, active=False)
 
     except Exception as e:
         logger.error(f"Error loading room page: {e}")
@@ -645,34 +1066,44 @@ async def room_page_index(
         ui.navigate.to("/")
         return
 
-    # ui for host primarily
-    with ui.card().classes("mx-auto"):
-        ui.label("Timer").classes("text-xl font-bold")
-        ui.button(
-            "Start Timer",
-            on_click=lambda: start_timer(user),
-            icon="lock_reset",
-        )
-        ui.button(
-            "End Timer",
-            on_click=lambda: stop_timer(user),
-        )
-    if is_host:
-        ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
-    if not is_host:
-        ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
-        ui.html("<p>You are a participant in this room.</p>", sanitize=False)
-        ui.label("Waiting for the host to start the timer...").classes("text-lg")
-        ui.label("participants:").classes("text-lg font-bold")
-    for participant in room_data["participants"].values():
-        ui.label(f"- {participant}").classes("text-md")
-    returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
-    with ui.column().classes("gap-2 items-center"):
-        ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-            color=None,
-        ).classes(returnpage_design)
+    @ui.refreshable
+    def show_ui():
+        # ui for host primarily
+        with ui.card().classes("mx-auto"):
+            ui.label("Timer").classes("text-xl font-bold")
+            rooms = app.storage.general.get("rooms", {})
+            remaining_seconds = rooms[room_code]["remaining_seconds"]
+            time_label = ui.label(format_time(remaining_seconds)).classes(
+                "text-4xl font-mono text-center my-4"
+            )
+            time_label.text = format_time(remaining_seconds)
+
+            ui.button(
+                "Stop Timer",
+                on_click=lambda: stop_timer(user),
+            )
+        if is_host:
+            ui.button(
+                "Start Timer",
+                on_click=lambda: start_timer(user),
+            )
+            ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
+        if not is_host:
+            ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
+            ui.html("<p>You are a participant in this room.</p>", sanitize=False)
+            ui.label("Waiting for the host to start the timer...").classes("text-lg")
+            ui.label("participants:").classes("text-lg font-bold")
+        for participant in room_data["participants"].values():
+            ui.label(f"- {participant}").classes("text-md")
+        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+        with ui.column().classes("gap-2 items-center"):
+            ui.button(
+                "Back to Main Page",
+                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                color=None,
+            ).classes(returnpage_design)
+
+    show_ui()
 
 
 @ui.page("/user_account/{user_id}")
@@ -707,6 +1138,7 @@ async def manage_user_account_index(
             ui.notify("Fail")
 
     with ui.card().classes("mx-auto mt-8"):
+        ui.label(f"{user_name} account page").classes("text-xl font-bold")
         ui.label("Update user").classes("text-xl font-bold")
 
         ui.label("Delete user").classes("text-xl font-bold")
@@ -714,18 +1146,17 @@ async def manage_user_account_index(
         ui.button(
             "Delete user",
             on_click=lambda: delete_user(),
-            icon="lock_reset",
-        )
+            icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.button(
-            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
-        )
-    returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"), color=None
+        ).classes(custom_button_class).style(custom_button_style)
     with ui.column().classes("gap-2 items-center"):
         ui.button(
             "Back to Main Page",
             on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
             color=None,
-        ).classes(returnpage_design)
+        )
 
 
 @ui.page("/user_update/{user_id}")
@@ -790,8 +1221,8 @@ async def user_update_index(
         ui.button(
             "Update user",
             on_click=lambda: update_user(),
-            icon="lock_reset",
-        )
+            icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/")
     with ui.card().classes("mx-auto mt-8"):
         ui.label("Update avatar").classes("text-xl font-bold")
@@ -817,26 +1248,6 @@ async def leaderboard_page(user_id: str):
     # get the json that is the same that is outputted in our endpoint
     data = resp.json().get("leaderboard", [])
 
-    # glowing stuff for rank 1
-    # in rank1 animtte it is where it does the pulsing, and colour
-    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
-    # !important overrids other things
-    ui.add_head_html(
-        """
-    <style>
-        @keyframes pulse-glow {
-            0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
-            50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
-            100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
-        }
-        .rank1-animate {
-            animation: pulse-glow 1.7s infinite ease-in-out;
-            color: #FFD700 !important;
-            font-weight: 900 !important;
-        }
-    </style>
-    """
-    )
 
     # ===== Rank font scaling =====
     def rank_size(rank: int) -> str:
@@ -869,7 +1280,7 @@ async def leaderboard_page(user_id: str):
         for user in data:
             rank = user["rank"]
             name = user["name"]
-            total_seconds = user["total_minutes"]
+            total_seconds = user["total_seconds"]
             color = user["color"]
             crown = " 👑" if rank == 1 else ""
 
@@ -930,14 +1341,16 @@ async def friends_page(user_id: str):
     )
 
     with ui.row().classes("w-full justify-center gap-10"):
-        #main container for left side
-        with ui.column().classes("w-2/5 bg-white shadow-xl rounded-2xl p-8 gap-10 items-center"):
-        
-        #with ui.column().classes(
-        # "w-1/2 mx-auto bg-white shadow-xl rounded-2xl p-10 gap-10 items-center"
-        #):
+        # main container for left side
+        with ui.column().classes(
+            "w-2/5 bg-white shadow-xl rounded-2xl p-8 gap-10 items-center"
+        ):
 
-            #ADDING FRIENDS BY NAME
+            # with ui.column().classes(
+            # "w-1/2 mx-auto bg-white shadow-xl rounded-2xl p-10 gap-10 items-center"
+            # ):
+
+            # ADDING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
                 ui.label("Add a Friend (By Name)").classes("text-xl font-bold")
                 name_input = ui.input(label="Search user by name")
@@ -955,7 +1368,7 @@ async def friends_page(user_id: str):
                     if not resp.is_success:
                         ui.notify("User not found")
                         return
-                    
+
                     data = resp.json()
                     if "user" not in data:
                         ui.notify("User does not exist")
@@ -981,8 +1394,7 @@ async def friends_page(user_id: str):
 
                 ui.button("SEARCH", on_click=add_friend).classes("mt-2")
 
-
-            #DELEETING FRIENDS BY NAME
+            # DELEETING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
                 ui.label("Delete a Friend (By Name)").classes("text-xl font-bold")
                 delete_input = ui.input("Enter friend's name").classes("w-64")
@@ -1014,11 +1426,15 @@ async def friends_page(user_id: str):
                         await load_friends()
                     else:
                         ui.notify(f"Could not delete {friend_name}.")
-                ui.button("DELETE FRIEND", on_click=delete_friend_by_name).classes("mt-2")
 
+                ui.button("DELETE FRIEND", on_click=delete_friend_by_name).classes(
+                    "mt-2"
+                )
 
                 ui.label("All Done?").classes("text-xl font-bold mt-10")
-                returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+                returnpage_design = (
+                    "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+                )
                 with ui.column().classes("gap-2 items-center"):
                     ui.button(
                         "Back to Main Page",
@@ -1026,12 +1442,15 @@ async def friends_page(user_id: str):
                         color=None,
                     ).classes(returnpage_design)
 
-
         with ui.column().classes("w-2/5 gap-10"):
-            with ui.column().classes("w-full bg-white shadow-xl rounded-2xl p-8 gap-4 items-center"):
-                #ACCEPT OR DECLINE FRIENDS
+            with ui.column().classes(
+                "w-full bg-white shadow-xl rounded-2xl p-8 gap-4 items-center"
+            ):
+                # ACCEPT OR DECLINE FRIENDS
                 with ui.column().classes("gap-2 items-center"):
-                    ui.label("Friend Requests (Accept/Decline)").classes("text-xl font-bold")
+                    ui.label("Friend Requests (Accept/Decline)").classes(
+                        "text-xl font-bold"
+                    )
                     requests_area = ui.column().classes("mt-2")
 
                     async def load_friend_requests():
@@ -1044,7 +1463,8 @@ async def friends_page(user_id: str):
 
                         async with httpx.AsyncClient(base_url=BASE_URL) as client:
                             resp = await client.get(
-                                f"/v2/users/{user_id}/friend-requests/", params={"q": "incoming"}
+                                f"/v2/users/{user_id}/friend-requests/",
+                                params={"q": "incoming"},
                             )
 
                         # No requests
@@ -1054,7 +1474,9 @@ async def friends_page(user_id: str):
                             return
 
                         if not resp.is_success:
-                            ui.notify("Failed to load friend requests").classes("text-red-500")
+                            ui.notify("Failed to load friend requests").classes(
+                                "text-red-500"
+                            )
                             return
 
                         requests = resp.json().get("friend_requests", [])
@@ -1062,25 +1484,32 @@ async def friends_page(user_id: str):
                         for req in requests:
                             request_id = req["id"]
                             sender_id = req["from"]
-                            #reciever_id = req["to"]
+                            # reciever_id = req["to"]
 
                             # lets return who sent a friend request, since its ids, we need to grab the real name
                             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                                 u = await client.get(f"/v2/users/{sender_id}")
-                            sender_name = u.json().get("user", {}).get("name", "Unknown")
+                            sender_name = (
+                                u.json().get("user", {}).get("name", "Unknown")
+                            )
 
                             with requests_area:
                                 with ui.row().classes("items-center gap-4"):
                                     ui.label(f"{sender_name} sent you a request")
 
-                                    async def accept(id=request_id, sid=sender_id, sname=sender_name):
+                                    async def accept(
+                                        id=request_id, sid=sender_id, sname=sender_name
+                                    ):
                                         payload = {
-                                            "token": { "jwt": token },
+                                            "token": {"jwt": token},
                                             "body": {"action": "accept"},
                                         }
-                                        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                                        async with httpx.AsyncClient(
+                                            base_url=BASE_URL
+                                        ) as client:
                                             r = await client.put(
-                                                f"/v2/users/{user_id}/friend-requests/{sid}", json=payload
+                                                f"/v2/users/{user_id}/friend-requests/{sid}",
+                                                json=payload,
                                             )
                                         if r.is_success:
                                             ui.notify(f"Accepted {sname}")
@@ -1089,14 +1518,19 @@ async def friends_page(user_id: str):
                                         else:
                                             ui.notify("Error accepting")
 
-                                    async def decline(rid=request_id, sid=sender_id, sname=sender_name):
+                                    async def decline(
+                                        rid=request_id, sid=sender_id, sname=sender_name
+                                    ):
                                         payload = {
-                                            "token": { "jwt": token },
+                                            "token": {"jwt": token},
                                             "body": {"action": "reject"},
                                         }
-                                        async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                                        async with httpx.AsyncClient(
+                                            base_url=BASE_URL
+                                        ) as client:
                                             r = await client.put(
-                                                f"/v2/users/{user_id}/friend-requests/{sid}", json=payload
+                                                f"/v2/users/{user_id}/friend-requests/{sid}",
+                                                json=payload,
                                             )
                                         if r.is_success:
                                             ui.notify(f"Declined {sname}")
@@ -1105,14 +1539,22 @@ async def friends_page(user_id: str):
                                         else:
                                             ui.notify("Error declining")
 
-                                    ui.button("Accept", on_click=accept, color=None).classes("bg-green-500 hover:bg-green-600 text-white")
-                                    ui.button("Decline", on_click=decline, color=None).classes("bg-red-500 hover:bg-red-600 text-white")
+                                    ui.button(
+                                        "Accept", on_click=accept, color=None
+                                    ).classes(
+                                        "bg-green-500 hover:bg-green-600 text-white"
+                                    )
+                                    ui.button(
+                                        "Decline", on_click=decline, color=None
+                                    ).classes("bg-red-500 hover:bg-red-600 text-white")
 
                     await load_friend_requests()
 
-            with ui.column().classes("w-full bg-white shadow-xl rounded-2xl p-8 items-center gap-4"):
-            #RETUBRING THE LIST OF FRIENDS
-            #with ui.column().classes("gap-2 items-center"):
+            with ui.column().classes(
+                "w-full bg-white shadow-xl rounded-2xl p-8 items-center gap-4"
+            ):
+                # RETUBRING THE LIST OF FRIENDS
+                # with ui.column().classes("gap-2 items-center"):
                 ui.label("Friends List").classes("text-xl font-bold")
                 ui.separator().classes("w-full opacity-40")
                 friends_area = ui.column().classes("w-2/3 items-center gap-2")
@@ -1133,18 +1575,23 @@ async def friends_page(user_id: str):
 
                     if not friends:
                         with friends_area:
-                            ui.label("You have no friends yet. Search a name to add a new friend!").classes("text-gray-500")
+                            ui.label(
+                                "You have no friends yet. Search a name to add a new friend!"
+                            ).classes("text-gray-500")
                         return
 
                     # List each friend
                     for friend in friends:
                         name = friend.get("name", "Unknown")
                         with friends_area:
-                            with ui.row().classes("bg-teal-50 px-4 py-2 rounded-xl shadow-sm w-2/3 justify-center"):
-                                ui.label(name).classes("text-lg text-gray-700 font-medium")
+                            with ui.row().classes(
+                                "bg-teal-50 px-4 py-2 rounded-xl shadow-sm w-2/3 justify-center"
+                            ):
+                                ui.label(name).classes(
+                                    "text-lg text-gray-700 font-medium"
+                                )
 
                 await load_friends()
-
 
 @ui.page("/weekly_stats/{user_id}")
 async def weekly_stats_page(

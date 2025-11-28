@@ -56,6 +56,20 @@ class RoomRepository:
         except Exception as e:
             print(e)
 
+    def update_start_time(self, user_id, room_id, status):
+        stmt = (
+            update(Room)
+            .where(
+                Room.active == 1,
+                Room.user_id == uuid.UUID(user_id),
+                Room.id == room_id,
+            )
+            .values(start_time=datetime.now(timezone.utc))
+        )
+        result = self.session.execute(stmt)
+        self.session.commit()
+        return result
+
     def get_room_id_by_code(self, study_session_code):
         result = self.session.execute(
             select(Room.id).where(

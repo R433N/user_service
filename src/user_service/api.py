@@ -873,7 +873,6 @@ async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
 
 active_sessions = {}
 
-
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
     user_id: str,
@@ -973,7 +972,7 @@ async def get_leaderboard(
                 "rank": rank,
                 "name": user.name,
                 "email": user.email,
-                "total_minutes": user.total_minutes,
+                "total_seconds": user.total_seconds,
                 "color": leaderboard_color(rank),
                 "is_first": rank == 1,  # this imma use for crown emoji
             }
