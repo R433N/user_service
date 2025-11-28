@@ -24,12 +24,214 @@ from user_service.models.study_session import (
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
 
+
+    # glowing stuff for rank 1
+    # in rank1 animtte it is where it does the pulsing, and colour
+    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
+    # !important overrids other things
+ui.add_head_html("""
+<style>
+    body, html, .nicegui-content, .nicegui-column, .page-container, .q-page {
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    }
+    @keyframes pulse-glow {
+        0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+        50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
+        100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+    }
+    .rank1-animate {
+        animation: pulse-glow 1.7s infinite ease-in-out;
+        color: #FFD700 !important;
+        font-weight: 900 !important;
+    }
+  
+</style>
+""")
+custom_button_class = "border rounded-full"
+custom_button_style = (
+    "width: 235px;"
+    "height: 54px;"
+    "background-color: #28b498;"
+    "border-radius: 30px;"
+    "outline: 0;"
+    "border: none;"
+    "cursor: pointer;"
+    "align-items: center;"
+    "justify-content: center;"
+    "color: #fff;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "line-height: 16px;"
+    "text-align: center;"
+    "margin: 32px 0;"
+)
+
+card_outline = (
+    "background-color: white;"
+    "align-items: center;"
+    "justify-content: center;"
+  
+    "border-radius: 15px; "
+    "padding: 20px 20px; "
+    "display: flex;"
+    "max-width: 750px;"
+)
+
+welcome_heading = (
+    "font-weight: bold;"
+    "color: black;"
+    "max-width: 100%;"
+    
+    "font-size: 3.5rem;"
+    "font-family: 'GothamPro Medium', serif;"
+    "letter-spacing: 0;"
+    "line-height: 64px;"
+    "margin: 0 0 16px;"
+    "text-align: center;"
+)
+
+login_form_input = (
+    "box-sizing: border-box;"
+    "width: 100%;"
+    "height: 48px;"
+    "background: #eef5f3;"
+    "outline: 0;"
+    "border: none;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "border-radius: 20px;"
+    "color: #88908e;"
+    "padding: 0 16px;"
+)
+
+right_panel = ( 
+    "background: linear-gradient(135deg, #5ed5be 0%, #56a6e2 100%);"
+    "min-height: 100vh;"
+    "width: 35vw;"
+    "position: fixed;"
+    "top: 0;"
+    "right: 0;"
+    "display: flex;"
+    "flex-direction: column;"
+    "justify-content: center;"
+    "align-items: center;"
+    "box-shadow: -2px 0 24px rgba(0,0,0,0.07);"
+    "z-index: 2;"
+)
+
+right_panel_h1 = ( 
+    "color: white;"
+    "font-size: 44px; font-weight: bold; margin-bottom: 16px;"
+    "text-align: center;"
+    "font-weight: 700;"
+)
+
+right_panel_p = (
+    "color: white;"
+    "font-size: 20px;"
+    "text-align: center;"
+    "margin-bottom: 32px;"
+    "max-width: 80%;"
+)
+
+left_panel = (
+    "margin-left: 10vw;"
+    "margin-top: 1vw;"
+    "justify-content: center;"
+    "align-items: center;"
+    "max-width: 65vw;"
+    
+)
+
+left_panel_h2=(
+    "font-family: GothamPro, serif;"
+    "font-size: 1.2rem;"
+)
+#css for the home page ends here
+
+#css for the sign up page starts here
+signup_panel = (
+    "background-color: white;"
+    "border-radius: 15px;"
+    "padding: 20px;"
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);"
+    "justify-content: center;"
+    "align-items: center;"
+    "max-width: 550px;"
+    "margin-left:auto;margin-right:auto;"
+    "margin-top: 75px;"
+    
+    
+)
+signup_h2=(
+    "font-family: GothamPro, serif;"
+    "font-size: 1.5rem;"
+    "font-weight: bold;"
+    "margin-bottom: 10px;"
+)
+signup_input_style = (
+    "color: goldenrod !important;"
+    "width: 100%;"
+)
+
+signup_card_style = (
+    "background-color: white;"
+    "align-items: center;"
+    "justify-content: center;"
+    "border: 1px solid goldenrod;"
+    "border-radius: 15px; "
+    "padding: 20px 20px; "
+    "display: flex;"
+    "max-width: 750px;"
+)
+signup_page_bg = (
+    "background-image: url('https://img.freepik.com/free-vector/gradient-green-color-background-modern-abstract-designs-liquid_343694-2343.jpg');"
+    "background-size: cover;"
+    "background-position: center;"
+    "background-repeat: no-repeat;"
+    "min-height: 100vh;"
+    "width: 100vw;"
+    "height: 150vh;"
+    "max-width: 100%;"
+    "margin: 0;"
+    "padding: 0;"
+    "position: absolute;"
+    "top: 0; right: 0; bottom: 0; left: 0;"
+)
+
+#css for the main page once logged in
+navbar_links_style = (
+    "color: white;"
+    "font-size: 1rem;"
+    "font-family: 'GothamPro Medium', serif;"
+    "text-decoration: none;"
+    "background: none;"
+    "border: none;"
+    "cursor: pointer;"
+    "padding: 0 16px;"
+    "outline: none;"
+    "display: inline;"
+)
+
+card_main_page_style = (
+    "background-color: white;"
+    "padding: 20px;"
+    "border-radius: 15px;"
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);"
+    "width: 20vw;"
+    "height: 60vh;"
+    "justify-content: center;"
+    "align-items: flex-start;"
+    "margin-top: 50px;"
+)
+
 logger = logging.getLogger("uvicorn.error")
 load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
 verified_user = None
 private_key = None
-
 
 async def show_admin_password_dialog():
     with ui.dialog() as dialog, ui.card():
@@ -320,21 +522,30 @@ async def normal_index(
         except Exception as e:
             ui.notify(f"Login failed: {e}")
 
-    with ui.column().classes("mx-auto"):
-        email = ui.input(label="Email")
-        password = ui.input(label="Password", password=True)
-        ui.button("Log in", on_click=log_in, icon="login")
+    with ui.element('div').style(left_panel):
+        ui.label("Welcome to StudyQuest").style(welcome_heading)
+        
+        with ui.card().style(card_outline):
+            ui.label("Login to your account").style(left_panel_h2)
+            email = ui.input(label="Email").style(login_form_input)
+            password = ui.input(label="Password", password=True).style(login_form_input)
+            
+            with ui.row().classes("q-gutter-md"):
+                ui.button("Log in", on_click=log_in, color=None)\
+                    .classes(custom_button_class).style(custom_button_style)
+                ui.button("Forgot Password",
+                        on_click=lambda: ui.navigate.to("/verify_email"))\
+                    .classes(custom_button_class).style(custom_button_style)
+                ui.image("https://img.freepik.com/free-vector/local-tourism-illustration_23-2148587064.jpg?semt=ais_hybrid&w=740&q=80").style("margin-top: 32px; width: 100%; max-width: 480px; border-radius: 18px;")
+        #creating the panel on the far right
+    with ui.element('div').style(right_panel):
+        ui.label("First Time ?").style(right_panel_h1)
+        ui.label("Sign up to stay focused on your next assignment!").style(right_panel_p)
         ui.button(
-            "Create Account",
+            "Sign Up",
             on_click=lambda: ui.navigate.to("/create_account"),
-            icon="create",
-        )
-        ui.button(
-            "Forget Password",
-            on_click=lambda: ui.navigate.to("/verify_email"),
-            icon="lock_reset",
-        )
-
+            icon=None
+        ).classes(custom_button_class).style(custom_button_style)
 
 @ui.page("/admin/{user_id}")
 async def index(
@@ -421,31 +632,36 @@ async def create_user_index(
         email.value = ""
         password.value = ""
         user_list.refresh()
-
+        ui.navigate.to("/")
+        
     with ui.column().classes("mx-auto"):
         vacation = QUESTION[SecurityQuestion.VACATION_PLACE]
         growup = QUESTION[SecurityQuestion.GROW_UP_CITY]
         friend = QUESTION[SecurityQuestion.BEST_FRIEND]
-        ui.label("Create Account")
+    with ui.element('div').style(signup_page_bg):
+        with ui.element("div").style(signup_panel):
+            with ui.card().style(signup_card_style):
+                ui.label("Create Account").style(signup_h2)
 
-        with ui.row().classes("w-full items-center px-4"):
-            name = ui.input(label="Name")
-            email = ui.input(label="Email")
-            password = ui.input(label="Password", password=True)
-            ui.label("Answer security questions").classes("w-full")
+                with ui.row().classes("w-full items-center px-4"):
+                    name = ui.input(label="Name").style(signup_input_style)
+                    email = ui.input(label="Email").style(signup_input_style)
+                    password = ui.input(label="Password", password=True).style(signup_input_style)
+        with ui.element('div').style(signup_panel + "margin-bottom: 30px;"):
+            with ui.card().style(signup_card_style):
+                ui.label("Additional Security Questions").style(signup_h2)
+                with ui.row():
+                    ui.label(f"1) {vacation}")
+                    first_ans = ui.input("Answer 1", password=True).classes("w-full")
 
-        with ui.row():
-            ui.label(f"1) {vacation}")
-            first_ans = ui.input("Answer 1", password=True).classes("w-full")
-        with ui.row():
-            ui.label(f"2) {growup}")
-            second_ans = ui.input("Answer 2", password=True).classes("w-full")
-        with ui.row():
-            ui.label(f"3) {friend}")
-            third_ans = ui.input("Answer 3", password=True).classes("w-full")
+                    ui.label(f"2) {growup}")
+                    second_ans = ui.input("Answer 2", password=True).classes("w-full")
+                
+                    ui.label(f"3) {friend}")
+                    third_ans = ui.input("Answer 3", password=True).classes("w-full")
 
-            ui.button(on_click=create, icon="add")
-            ui.link("Back to login", "/")
+                    ui.button(on_click=create, text = "Submit", color=None).classes(custom_button_class).style(custom_button_style)
+                    
 
 
 @ui.page("/verify_email")
@@ -474,7 +690,7 @@ async def verify_email_index(
 
         email = ui.input(label="Email")
 
-        ui.button("Reset Password", on_click=verify_email, icon="lock_reset")
+        ui.button("Reset Password", on_click=verify_email, icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
 
@@ -543,11 +759,30 @@ async def forget_password_index(
         ui.button(
             "Reset Password",
             on_click=lambda: reset_password(user),
-            icon="lock_reset",
-        )
+            icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
+@ui.page("/report/{user_id}")
+async def report_index(
+    user_id: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
+):
+    user = await user_repo.get_by_user_id(user_id)
+    if not user:
+        ui.notify("User not found")
+        ui.navigate.to("/")
+        return
 
+    with ui.column().classes("mx-auto"):
+        # tailwind
+        await user_sessions_list(user_id, study_session_repo, user_repo)
+    with ui.column().classes("gap-2 items-center mt-4"):
+        ui.button(
+            "Back to Main Page",
+            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+        )
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
@@ -582,27 +817,6 @@ async def user_main_index(
         app.storage.user.pop("email")
         await notify_success()
         ui.navigate.to("/")
-
-    with ui.card().classes("mx-auto"):
-        user_id = str(user.id)
-        ui.button(
-            "User Account",
-            on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
-        )
-        ui.button("Log Out", on_click=lambda: log_out())
-        ui.button(
-            "Leaderboard", on_click=lambda: ui.navigate.to(f"/leaderboard/{user_id}")
-        )
-        ui.button(
-            "Friends", on_click=lambda: ui.navigate.to(f"/friends_page/{user_id}")
-        )
-        ui.button(
-            "Session Report",
-            on_click=lambda: ui.navigate.to(f"/report/{user_id}"),
-        )
-
-        # writing for issue (privroom)
-
     async def create_private_room():
         try:
             project_name = project_name_input.value
@@ -674,40 +888,33 @@ async def user_main_index(
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-    # creating a new card and labels + buttons
-    with ui.card().classes("mx-auto"):
-        ui.label("Join Room").classes("text-xl font-bold")
-        room_code_input = ui.input(placeholder="Enter 4 digit room code")
-        ui.button("Join Room", on_click=join_room, icon="lock_reset")
-    with ui.card().classes("max-auto"):
-        ui.label("Create Room").classes("text-xl font-bold")
-        project_name_input = ui.input(placeholder="What is your room name?")
-        ui.button("Create Room", on_click=create_private_room, icon="lock_reset")
+    #creating a new card and labels + buttons
+    # with ui.row().classes("mx-auto").style("justify-content: center; align-items: center;").style(card_outline):
+    #     with ui.card().classes("mx-auto ").style(card_main_page_style):
+    #         ui.label("Timer").classes("text-xl font-bold")
+    #         ui.button("Start Timer",on_click=lambda: start_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
+    #         ui.button("End Timer",on_click=lambda: stop_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
+    user_id = str(user.id)
+    with ui.card().classes("mx-auto").style(card_main_page_style):
+            ui.label("Join Room").classes("text-xl font-bold")
+            room_code_input = ui.input(placeholder="Enter 4 digit room code").style(login_form_input)
+            ui.button("Join Room", on_click=join_room, color=None).classes(custom_button_class).style(custom_button_style)
+            ui.label("Create Room").classes("text-xl font-bold")
+            project_name_input = ui.input(placeholder="What is your room name?").style(login_form_input)
+            ui.button("Create Room", on_click=create_private_room, color=None).classes(custom_button_class).style(custom_button_style)
 
+    
 
-@ui.page("/report/{user_id}")
-async def report_index(
-    user_id: str,
-    user_repo: UserRepository = Depends(get_user_repository),
-    study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
-):
-    user = await user_repo.get_by_user_id(user_id)
-    if not user:
-        ui.notify("User not found")
-        ui.navigate.to("/")
-        return
+    with ui.header().style("background: linear-gradient(90deg,#5ed5be, #56a6e2); color:white;"):
+        ui.label("Navbar").style("font-size:1.3rem; font-weight:bold; margin-right:40px; color:white;")
 
-    with ui.column().classes("mx-auto"):
-        # tailwind
-        await user_sessions_list(user_id, study_session_repo, user_repo)
-    with ui.column().classes("gap-2 items-center mt-4"):
-        ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-        )
+        ui.link("User Account", f"/user_account/{user_id}").style(navbar_links_style)
+        ui.link("Leaderboard", f"/leaderboard/{user_id}").style(navbar_links_style)
+        ui.link("Friends", f"/friends_page/{user_id}").style(navbar_links_style)
+        ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
+        ui.button("Log Out", on_click=log_out, color=None).style(navbar_links_style).classes("absolute top-0 right-0 m-4")
 
-
-# creating the new page for the private room
+#creating the new page for the private room
 @ui.page("/room/{room_code}/{user_id}")
 async def room_page_index(
     room_code: str,
@@ -875,7 +1082,6 @@ async def room_page_index(
             ui.button(
                 "Start Timer",
                 on_click=lambda: start_timer(user),
-                icon="lock_reset",
             )
             ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
         if not is_host:
@@ -936,18 +1142,17 @@ async def manage_user_account_index(
         ui.button(
             "Delete user",
             on_click=lambda: delete_user(),
-            icon="lock_reset",
-        )
+            icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.button(
-            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}")
-        )
-    returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"), color=None
+        ).classes(custom_button_class).style(custom_button_style)
     with ui.column().classes("gap-2 items-center"):
         ui.button(
             "Back to Main Page",
             on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
             color=None,
-        ).classes(returnpage_design)
+        )
 
 
 @ui.page("/user_update/{user_id}")
@@ -1012,8 +1217,8 @@ async def user_update_index(
         ui.button(
             "Update user",
             on_click=lambda: update_user(),
-            icon="lock_reset",
-        )
+            icon="lock_reset", color=None
+        ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/")
     with ui.card().classes("mx-auto mt-8"):
         ui.label("Update avatar").classes("text-xl font-bold")
@@ -1039,26 +1244,6 @@ async def leaderboard_page(user_id: str):
     # get the json that is the same that is outputted in our endpoint
     data = resp.json().get("leaderboard", [])
 
-    # glowing stuff for rank 1
-    # in rank1 animtte it is where it does the pulsing, and colour
-    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
-    # !important overrids other things
-    ui.add_head_html(
-        """
-    <style>
-        @keyframes pulse-glow {
-            0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
-            50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
-            100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
-        }
-        .rank1-animate {
-            animation: pulse-glow 1.7s infinite ease-in-out;
-            color: #FFD700 !important;
-            font-weight: 900 !important;
-        }
-    </style>
-    """
-    )
 
     # ===== Rank font scaling =====
     def rank_size(rank: int) -> str:
