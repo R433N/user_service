@@ -77,6 +77,14 @@ class WeeklyStatsRepository:
         current_week.updated_at = datetime.utcnow()
         self.session.commit()
 
+    def mark_session_completed(self, user_id: uuid.UUID, completed: bool = False):
+        """Mark current week's session as completed """
+        current_week = self.get_or_create_currentweek(user_id)
+        if completed:
+            current_week.completed_sessions += 1
+        current_week.updated_at = datetime.utcnow()
+        self.session.commit()    
+
     def get_previous_week(self, user_id: uuid.UUID):
         """Get previous week's stats"""  
         week_start, _ = self.get_week_bounds()
