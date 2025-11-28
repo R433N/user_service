@@ -878,6 +878,7 @@ async def start_timer(
     user_id: str,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
 ):
     # starting a study timenr and logging start time
 
@@ -895,6 +896,9 @@ async def start_timer(
 
     # run the session and recored the start time
     active_sessions[user_id] = datetime.now()
+
+    weekly_repo.increment_session_count(uuid.UUID(user_id), completed = False)
+
     return {"detail": f"Started timer for user {user.name}"}
 
 
