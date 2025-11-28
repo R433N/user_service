@@ -895,6 +895,9 @@ async def start_timer(
 
     # run the session and recored the start time
     active_sessions[user_id] = datetime.now()
+
+    weekly_repo.increment_session_count(uuid.UUID(user_id), completed = False)
+
     return {"detail": f"Started timer for user {user.name}"}
 
 
