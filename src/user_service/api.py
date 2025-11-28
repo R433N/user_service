@@ -878,6 +878,7 @@ async def start_timer(
     user_id: str,
     response: Response,
     user_repo: UserRepository = Depends(get_user_repository),
+    weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
 ):
     # starting a study timenr and logging start time
 
