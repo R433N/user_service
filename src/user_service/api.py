@@ -932,7 +932,7 @@ async def stop_timer(
         }
 
     # update the user by calling our increment minutes function
-    updated_user = user_repo.increment_minutes(user_id, elapsed_minutes)
+    updated_user = user_repo.increment_minutes(user_id, elapsed_seconds)
 
     #To Track Weekly Stats
     weekly_repo.add_minutes_to_week(uuid.UUID(user_id), elapsed_minutes)
@@ -941,7 +941,7 @@ async def stop_timer(
     return {
         "detail": f"Stopped timer for {user.name}. Added {elapsed_seconds} seconds.",
         "elapsed_minutes": elapsed_minutes,
-        "total_minutes": updated_user.total_minutes,
+        "total_minutes": round(updated_user.total_seconds / 60, 1),
     }
 
 
