@@ -33,14 +33,17 @@ class RoomRepository:
     def __init__(self, session):
         self.session = session
 
+    # Create a new active room for the user.
     def create_room(self, user_id, session_code, project_name):
         room_id = uuid.uuid4()
         try:
+            # Deactivates any active rooms for this user
             self.session.execute(
                 update(Room)
                 .where(Room.user_id == user_id, Room.active != 0)
                 .values(active=0)
             )
+            # Inserts a new Room row with a id, the session code, and project name
             stmt = insert(Room).values(
                 id=room_id,
                 user_id=user_id,
@@ -56,6 +59,7 @@ class RoomRepository:
         except Exception as e:
             print(e)
 
+    # Set the start time for a user
     def update_start_time(self, user_id, room_id, status):
         stmt = (
             update(Room)
@@ -70,6 +74,7 @@ class RoomRepository:
         self.session.commit()
         return result
 
+    # Return the id of the active room that matches to the recevied session code
     def get_room_id_by_code(self, study_session_code):
         result = self.session.execute(
             select(Room.id).where(

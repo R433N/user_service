@@ -310,27 +310,55 @@ async def show_admin_password_dialog():
         return False
 
 
+# def verify_authenticated_token(
+#     user_id: str,
+#     request: Request,
+#     token_repo: TokenRepository = Depends(get_token_repository),
+# ):
+#     try:
+#         if (("auth_token" in app.storage.user) is False) or (
+#             ("user_id" in app.storage.user) is False
+#             or ("name" in app.storage.user) is False
+#             or ("email" in app.storage.user) is False
+#         ):
+#             ui.navigate.to("/")
+#             return
+#         token = app.storage.user["auth_token"]
+#         if app.storage.user["user_id"] != user_id:
+#             ui.notify("User not Found")
+#             ui.navigate.to("/")
+#             return
+#         is_token_valid = token_repo.use_token(token, request.client.host, True)
+#         if is_token_valid is not None:
+#             ui.notify("Unautrized user")
+#             ui.navigate.to("/")
+#     except Exception as e:
+#         print(e)
+
+
 def verify_authenticated_token(
     user_id: str,
     request: Request,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-    if (("auth_token" in app.storage.user) is False) or (
-        ("user_id" in app.storage.user) is False
-        or ("name" in app.storage.user) is False
-        or ("email" in app.storage.user) is False
-    ):
-        ui.navigate.to("/")
-        return
-    token = app.storage.user["auth_token"]
-    if app.storage.user["user_id"] != user_id:
-        ui.notify("User not Found")
-        ui.navigate.to("/")
-        return
-    is_token_valid = token_repo.use_token(token, request.client.host, True)
-    if is_token_valid is not None:
-        ui.notify("Unautrized user")
-        ui.navigate.to("/")
+    try:
+        if (("auth_token" in app.storage.user) is False) or (
+            ("user_id" in app.storage.user) is False
+            or ("name" in app.storage.user) is False
+            or ("email" in app.storage.user) is False
+        ):
+            return False
+
+        if app.storage.user["user_id"] != user_id:
+            return False
+
+        token = app.storage.user["auth_token"]
+        is_token_valid = token_repo.use_token(token, request.client.host, True)
+        if is_token_valid is not None:
+            return False
+        return True
+    except Exception as e:
+        print(e)
 
 
 async def notify_success():
@@ -435,8 +463,6 @@ async def user_sessions_list(
 ) -> None:
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
-    # this failed ci test
-    # user = await user_repo.get_by_user_id(user_id)
 
     for session, room in pairs:
         status_map = {
@@ -625,7 +651,9 @@ async def index(
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
 
@@ -848,7 +876,9 @@ async def report_index(
 
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
     user = await user_repo.get_by_user_id(user_id)
@@ -889,7 +919,9 @@ async def user_main_index(
     user = await user_repo.get_by_user_id(user_id)
 
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
 
@@ -1039,7 +1071,9 @@ async def room_page_index(
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
     rooms = app.storage.general.get("rooms", {})
@@ -1277,7 +1311,9 @@ async def manage_user_account_index(
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
 
@@ -1349,7 +1385,9 @@ async def user_update_index(
     token = await token_repo.get_token_by_user_id(user_id)
 
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
 
@@ -1445,7 +1483,9 @@ async def leaderboard_page(
     # need this like the start timerm since it has to grab the leaderboard
 
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
 
@@ -1567,7 +1607,9 @@ async def friends_page(
     ).style(gotham_font_style)
 
     try:
-        verify_authenticated_token(user_id, request, token_repo)
+        if not verify_authenticated_token(user_id, request, token_repo):
+            ui.navigate.to("/")
+            return
     except Exception as e:
         print(e)
 
