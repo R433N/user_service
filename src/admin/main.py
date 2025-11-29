@@ -1053,6 +1053,7 @@ async def room_page_index(
                 if timer:
                     timer.active = False
                 return
+
             remaining_seconds = rooms[room_code]["remaining_seconds"]
             status = rooms[room_code]["study_session_status"]
             if status == 0:
@@ -1063,6 +1064,15 @@ async def room_page_index(
                         timer.active = False
                     try:
                         ui.notify("Time is up!")
+                    except RuntimeError:
+                        pass
+                    return
+
+                room = rooms[room_code]
+                is_host_now = room["host_id"] == str(user.id)
+                if not is_host_now:
+                    try:
+                        show_ui.refresh()
                     except RuntimeError:
                         pass
                     return
@@ -1181,8 +1191,6 @@ async def room_page_index(
                     weekly_repo.mark_session_completed(
                         uuid.UUID(participant_id), completed=True
                     )
-
-            # weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
 
         except Exception as e:
             ui.notify(e)
