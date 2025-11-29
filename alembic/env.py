@@ -27,7 +27,7 @@ config.set_section_option(section, "DATABASE_USER", os.environ.get("POSTGRES_USE
 config.set_section_option(
     section, "DATABASE_PASSWORD", os.environ.get("POSTGRES_PASSWORD")
 )
-config.set_section_option(section, "DATABASE_NAME", os.environ.get("DATABASE_NAME"))
+config.set_section_option(section, "DATABASE_NAME", os.environ.get("POSTGRES_NAME"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
