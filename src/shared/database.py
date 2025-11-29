@@ -14,7 +14,7 @@ def get_db():
         password = os.environ["DATABASE_PASSWORD"]
         database = os.environ["DATABASE_NAME"]
 
-        DATABASE_URL = "postgresql://postgres_user:LqQFSXPHcTySl1KZTuhAPw8OjN7cqQiS@dpg-d4l61cuuk2gs73873qb0-a/users_0txa"
+        DATABASE_URL = "postgresql://postgres_user:LqQFSXPHcTySl1KZTuhAPw8OjN7cqQiS@dpg-d4l61cuuk2gs73873qb0-a.oregon-postgres.render.com/users_0txa"
 
         engine = create_engine(DATABASE_URL)
 
