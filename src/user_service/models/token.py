@@ -166,7 +166,7 @@ def rate_limit(key, tier) -> bool:
     if now - start >= 10:
         start, count = now, 0
 
-    limit = 2 * max(1, tier or 0) if tier else 1
+    limit = 4 * max(1, tier or 0) if tier else 1
     count += 1
     # store contains two variables start and count
     store[key] = (start, count)

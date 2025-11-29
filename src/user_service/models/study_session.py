@@ -38,6 +38,7 @@ class StudySessionRepository:
     def __init__(self, session):
         self.session = session
 
+    # Create a new study session for the user and room
     def create(
         self,
         study_session_user_id,
@@ -53,6 +54,7 @@ class StudySessionRepository:
                 .values(status=4)
             )
             study_session_id = uuid.uuid4()
+            # A new StudySession row with status 0 is inserted as a default
             stmt = insert(StudySession).values(
                 id=study_session_id,
                 user_id=study_session_user_id,
@@ -68,6 +70,7 @@ class StudySessionRepository:
         except Exception as e:
             print(e)
 
+    # Return the number of completed sessions, status == 2 for a user
     def count_completed_sessions(self, user_id):
         try:
             stmt = (
@@ -95,6 +98,7 @@ class StudySessionRepository:
         )
         totoal_session_num = self.session.execute(stmt).scalar_one()
 
+        # If no completed sessions, just return the base time, which is 30min
         if completed_session_num <= 0:
             return base_time
 
@@ -102,13 +106,11 @@ class StudySessionRepository:
             return base_time
 
         ratio = completed_session_num / totoal_session_num
-
         scale = 0.5 + ratio
-
         minutes = int(base_time * scale)
-
         return minutes
 
+    # Mark an in progress(status == 1) session for this user's status to completed(status == 2)
     def complete_session(self, user_id, room_id):
         stmt = (
             update(StudySession)
@@ -126,6 +128,7 @@ class StudySessionRepository:
         self.session.commit()
         return result
 
+    # Update the status of a not started session to a received status.
     def update_status(self, user_id, room_id, status):
         stmt = (
             update(StudySession)
@@ -140,11 +143,13 @@ class StudySessionRepository:
         self.session.commit()
         return result
 
+    # Return all study sessions of the user
     async def list_sessions_by_user(self, user_id):
         stmt = select(StudySession).where(StudySession.user_id == uuid.UUID(user_id))
         result = self.session.execute(stmt)
         return result.scalars().all()
 
+    # Return all study sessions and rooms of the user
     async def list_with_room_by_user(self, user_id):
         stmt = (
             select(StudySession, Room)
