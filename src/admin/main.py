@@ -8,6 +8,8 @@ import os
 import asyncio
 from authlib.jose import jwt
 from user_service.models.events import dispatcher
+import plotly.graph_objects as go # type: ignore
+
 import httpx
 from dotenv import load_dotenv
 from user_service.models.user import (
@@ -23,6 +25,10 @@ from user_service.models.study_session import (
 )
 from user_service.models.enums import SecurityQuestion, QUESTION
 from user_service.models.token import get_token_repository, TokenRepository
+from src.event_service.weekly_stats_repository import(
+    WeeklyStatsRepository, 
+    get_weekly_stats_repository
+)
 
 
 # glowing stuff for rank 1
@@ -218,6 +224,71 @@ card_main_page_style = (
     "margin-top: 50px;"
 )
 
+#css for the room pages
+room_card_style = (
+      "background-color: white;"
+    "padding: 20px;"
+    "border-radius: 15px;"
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);"
+    "width: 20vw;"
+    "min-height: 250px;"            
+    "justify-content: center;"
+    "align-items: flex-start;"
+    "margin-top: 50px;"
+)
+exit_button = (
+    "width: 14wh;"
+    "background-color: #8d021f;"
+)
+# testing if i can do only font style
+gotham_font_style = (
+    "font-family: GothamPro, serif !important;"
+
+)
+
+#updating page buttons copiued and pasted, since i wanted htem closer together so margin is smaller
+UpdatePage_custom_button_style = (
+    "width: 235px;"
+    "height: 54px;"
+    "background-color: #28b498;"
+    "border-radius: 30px;"
+    "outline: 0;"
+    "border: none;"
+    "cursor: pointer;"
+    "align-items: center;"
+    "justify-content: center;"
+    "color: #fff;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: .875rem;"
+    "line-height: 16px;"
+    "text-align: center;"
+    
+)
+room_button_start= (
+    "width: 8vw;"
+    "border-radius: 30px;"
+    "font-family: 'GothamPro Medium', serif;"
+
+)
+room_button_stop= (
+    "width: 8vw;"
+    "background-color: #c21807;"
+    "border-radius: 30px;"
+    "font-family: 'GothamPro Medium', serif;"
+
+)
+participant_list_style = (
+    "color: blue;"
+    "font-family: 'GothamPro Medium', serif;"
+    "font-size: 1.2rem;"
+    "font-weight: 500;"
+)
+refresh_button = (
+    "width: 16vw;"
+    "background-color: #28b498;"
+    "border-radius: 30px;"
+    "font-family: 'GothamPro Medium', serif;"
+)
 logger = logging.getLogger("uvicorn.error")
 load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
@@ -375,7 +446,8 @@ async def user_sessions_list(
 ) -> None:
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
-    user = await user_repo.get_by_user_id(user_id)
+    # this failed ci test
+    #user = await user_repo.get_by_user_id(user_id)
 
     for session, room in pairs:
         status_map = {
@@ -411,7 +483,7 @@ async def user_sessions_list(
             }
         )
 
-    ui.label(f"{user.name}'s Study Sessions")
+
 
     columns = [
         {
@@ -464,8 +536,21 @@ async def user_sessions_list(
             "align": "left",
         },
     ]
-    table = ui.table(columns=columns, rows=rows, row_key="id")
-    table.set_selection("multiple")
+    ui.table(
+        columns=columns, rows=rows, row_key="id"
+        ).classes(
+    "rounded-xl shadow-md bg-white"
+    ).props(
+        """
+        flat
+        bordered
+        square
+        separator-horizontal
+        dense
+        wrap-cells
+        """
+    )
+
 
 
 @ui.page("/")
@@ -767,7 +852,6 @@ async def forget_password_index(
         ).classes(custom_button_class).style(custom_button_style)
         ui.link("Back to login", "/").classes("text-sm")
 
-
 @ui.page("/report/{user_id}")
 async def report_index(
     user_id: str,
@@ -776,7 +860,8 @@ async def report_index(
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
-
+    
+    ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
         verify_authenticated_token(user_id, request, token_repo)
     except Exception as e:
@@ -787,15 +872,25 @@ async def report_index(
         ui.navigate.to("/")
         return
 
-    with ui.column().classes("mx-auto"):
-        # tailwind
-        await user_sessions_list(user_id, study_session_repo, user_repo)
-    with ui.column().classes("gap-2 items-center mt-4"):
-        ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-        )
+    ui.label(f"{user.name}'s Study Sessions").classes(
+        "text-4xl font-extrabold text-black-300 mt-8 mb-8 mx-auto block"
+    ).style(gotham_font_style)
 
+    # Wrap table in a centered card
+    with ui.card().classes(
+        "mx-auto p-6 rounded-2xl shadow-md bg-white max-w-6xl"
+    ):
+        await user_sessions_list(user_id, study_session_repo, user_repo)
+    
+    # Back button centered below
+    with ui.column().classes("w-full items-center mt-8 mb-10"):
+        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+        with ui.column().classes("gap-2 items-center"):
+            ui.button(
+                "Back to Main Page",
+                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                color=None,
+            ).classes(returnpage_design)
 
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
@@ -937,6 +1032,9 @@ async def user_main_index(
         ui.link("User Account", f"/user_account/{user_id}").style(navbar_links_style)
         ui.link("Leaderboard", f"/leaderboard/{user_id}").style(navbar_links_style)
         ui.link("Friends", f"/friends_page/{user_id}").style(navbar_links_style)
+        #ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
+        ui.link("Weekly Stats", f"/weekly_stats/{user_id}").style(navbar_links_style)
+        #ui.button("Log Out", on_click=log_out, color=None).style(navbar_links_style).classes("absolute top-0 right-0 m-4")
         ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
         ui.button("Log Out", on_click=log_out, color=None).style(
             navbar_links_style
@@ -953,6 +1051,7 @@ async def room_page_index(
     token_repo: TokenRepository = Depends(get_token_repository),
     study_session_repo: StudySessionRepository = Depends(get_study_session_repository),
     room_repo: RoomRepository = Depends(get_room_repository),
+    weekly_repo: WeeklyStatsRepository = Depends(get_weekly_stats_repository),
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
     try:
@@ -1020,7 +1119,7 @@ async def room_page_index(
 
     state_timer = ui.timer(1, state_time, active=True)
 
-    ui.button("Reload", on_click=lambda: show_ui.refresh())
+    
 
     async def start_timer(user):
         try:
@@ -1043,6 +1142,7 @@ async def room_page_index(
                 rooms[room_code]["status"][participant_id] = 1
             room_repo.update_start_time(user_id, room_id, 1)
             dispatcher.dispatch("timer_started", user_id)
+            weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False)
             ui.notify("Start Timer")
 
         except Exception as e:
@@ -1066,13 +1166,13 @@ async def room_page_index(
 
             if is_host_now:
                 room["study_session_status"] = 0
-                ui.notify("Stop Timer")
+                ui.notify("Stopped Timer!")
                 if timer is not None:
                     timer.active = False
             else:
                 if timer is not None:
                     timer.active = False
-                    ui.notify("Stop Timer")
+                    ui.notify("Stopped Timer!")
                     study_session_repo.complete_session(user_id, room_id)
 
             remaining_seconds = rooms[room_code]["remaining_seconds"]
@@ -1080,6 +1180,15 @@ async def room_page_index(
             # In seconds
             study_time = total_seconds - remaining_seconds
             user_repo.increment_minutes(user_id, study_time)
+
+            #To Track Weekly Stats
+            study_minutes = int(study_time / 60)
+            weekly_repo.add_minutes_to_week(uuid.UUID(user_id), study_minutes)
+            if remaining_seconds == 0:
+                 weekly_repo.mark_session_completed(uuid.UUID(user_id), completed=True) 
+
+            #weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
+
         except Exception as e:
             ui.notify(e)
 
@@ -1113,39 +1222,36 @@ async def room_page_index(
     @ui.refreshable
     def show_ui():
         # ui for host primarily
-        with ui.card().classes("mx-auto"):
-            ui.label("Timer").classes("text-xl font-bold")
+        with ui.card().classes("mx-auto").style(room_card_style):
+            ui.label("Study Timer").classes("text-xl font-bold text-center w-full")
             rooms = app.storage.general.get("rooms", {})
             remaining_seconds = rooms[room_code]["remaining_seconds"]
             time_label = ui.label(format_time(remaining_seconds)).classes(
-                "text-4xl font-mono text-center my-4"
+                "text-4xl font-mono text-center my-4 text-center w-full"
             )
             time_label.text = format_time(remaining_seconds)
-
-            ui.button(
-                "Stop Timer",
-                on_click=lambda: stop_timer(user),
-            )
-        if is_host:
-            ui.button(
-                "Start Timer",
-                on_click=lambda: start_timer(user),
-            )
-            ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
-        if not is_host:
-            ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
-            ui.html("<p>You are a participant in this room.</p>", sanitize=False)
-            ui.label("Waiting for the host to start the timer...").classes("text-lg")
-            ui.label("participants:").classes("text-lg font-bold")
-        for participant in room_data["participants"].values():
-            ui.label(f"- {participant}").classes("text-md")
-        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
-        with ui.column().classes("gap-2 items-center"):
-            ui.button(
-                "Back to Main Page",
-                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-                color=None,
-            ).classes(returnpage_design)
+            with ui.row().classes("items-center justify-center"):
+                ui.button("Stop", on_click=lambda: stop_timer(user)).style(room_button_stop)
+                if is_host:
+                    ui.button("Start", on_click=lambda: start_timer(user)).style(room_button_start)
+                    ui.label(f"Room Code: {room_code} (Host)").classes("text-xl font-bold")
+                    ui.label("Study Group:").classes("text-lg font-bold")
+            if not is_host:
+                ui.label(f"Room Code: {room_code}").classes("text-xl font-bold")
+                ui.html("<p>You are a participant in this room.</p>", sanitize=False)
+                ui.label("Waiting for the host to start the timer...").classes("text-lg")
+                ui.label("Study Group:").classes("text-lg font-bold")
+            for participant in room_data["participants"].values():
+                ui.label(f"- {participant}").style(participant_list_style)
+            returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+            with ui.column().classes("gap-2 items-center"):
+                ui.button("Refresh User List", on_click=lambda: show_ui.refresh()).style(refresh_button)
+                ui.button(
+                    "Exit Room",
+                    on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                    color=None,
+                ).classes(returnpage_design).style(exit_button)
+                
 
     show_ui()
 
@@ -1184,26 +1290,33 @@ async def manage_user_account_index(
         else:
             ui.notify("Fail")
 
-    with ui.card().classes("mx-auto mt-8"):
-        ui.label(f"{user_name} account page").classes("text-xl font-bold")
-        ui.label("Update user").classes("text-xl font-bold")
 
-        ui.label("Delete user").classes("text-xl font-bold")
-        ui.image(avatar)
+
+    with ui.card().classes("mx-auto mt-16 p-8 rounded-2xl shadow-md max-w-md items-center text-center"):
+        ui.label(f"{user_name}'s Account Page").classes("text-3xl font-bold mb-6").style(gotham_font_style)
+
+        ui.image(avatar).classes("w-32 h-32 rounded-full mx-auto mb-6 shadow-sm")
+
+        ui.label("Manage Account").classes( "text-2xl font-semibold mb-1").style(gotham_font_style)
+        ui.label("Click a Link Below to Edit Your Account!").classes( "text-sm mb-1").style(gotham_font_style)
+        ui.separator().classes("my-1")
+
+        
         ui.button(
-            "Delete user", on_click=lambda: delete_user(), icon="lock_reset", color=None
-        ).classes(custom_button_class).style(custom_button_style)
+            "Update User", on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"), color=None
+                  ).classes(custom_button_class).style(UpdatePage_custom_button_style)
         ui.button(
-            "Update User",
-            on_click=lambda: ui.navigate.to(f"/user_update/{user_id}"),
-            color=None,
-        ).classes(custom_button_class).style(custom_button_style)
-    with ui.column().classes("gap-2 items-center"):
-        ui.button(
-            "Back to Main Page",
-            on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
-            color=None,
-        )
+            "Delete User", on_click=lambda: delete_user(), color=None
+                  ).classes(custom_button_class).style(UpdatePage_custom_button_style)
+
+    
+        returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+        with ui.column().classes("gap-2 items-center"):
+            ui.button(
+                "Back to Main Page",
+                on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
+                color=None,
+            ).classes(returnpage_design).style(gotham_font_style)
 
 
 @ui.page("/user_update/{user_id}")
@@ -1263,23 +1376,38 @@ async def user_update_index(
             ui.notify(f"Upload error: {ex}")
 
     with ui.card().classes("mx-auto mt-8"):
-        ui.label("Update user").classes("text-xl font-bold")
-        name = ui.input(label="Name", value=user.name)
-        email = ui.input(label="Email", value=user.email)
-        new_password = ui.input(label="New Password", password=True)
-        confirm_new_password = ui.input(label="Confirm New Password", password=True)
+        with ui.column().classes("items-center text-center"):
+
+            ui.label("Update user").classes("text-xl font-bold").style(gotham_font_style)
+            name = ui.input(label="Name", value=user.name).style(gotham_font_style)
+            email = ui.input(label="Email", value=user.email).style(gotham_font_style)
+            new_password = ui.input(label="New Password", password=True).style(gotham_font_style)
+            confirm_new_password = ui.input(label="Confirm New Password", password=True).style(gotham_font_style)
+            ui.button(
+                "Update user",
+                on_click=lambda: update_user(),
+                icon=None, color=None
+            ).classes(custom_button_class).style(custom_button_style)
+
+
+    with ui.card().classes("mx-auto mt-8 px-6 py-4 max-w-md"):
+        with ui.column().classes("items-center text-center"):
+            ui.label("Update avatar").classes("text-xl font-bold").style(gotham_font_style)
+            #i just grabbed emoji from google so people can see exactly what to click
+            ui.label("Click the Cloud ☁️ to Upload, and Update User to Confirm!").classes("text-sm").style(gotham_font_style)
+            
+            ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
+                "accept=.png,.jpg,.jpeg"
+            ).classes("max-w-full")
+
+
+    returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
+    with ui.column().classes("gap-2 items-center"):
         ui.button(
-            "Update user", on_click=lambda: update_user(), icon="lock_reset", color=None
-        ).classes(custom_button_class).style(custom_button_style)
-        ui.link("Back to login", "/")
-    with ui.card().classes("mx-auto mt-8"):
-        ui.label("Update avatar").classes("text-xl font-bold")
-        ui.upload(on_upload=upload_avatar, max_file_size=1_000_000).props(
-            "accept=.png,.jpg,.jpeg"
-        ).classes("max-w-full")
-    ui.button(
-        "Back to user page", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")
-    )
+            "Back to User Account Page",
+            on_click=lambda: ui.navigate.to(f"/user_account/{user_id}"),
+            color=None,
+        ).classes(returnpage_design).style(gotham_font_style)
 
 
 @ui.page("/leaderboard/{user_id}")
@@ -1328,7 +1456,7 @@ async def leaderboard_page(
     # title of leaderboard
     ui.label("🔥 Global Study Leaderboard").classes(
         "text-4xl font-extrabold text-black-300 mt-8 mb-8 mx-auto block"
-    )
+    ).style(gotham_font_style)
 
     # big leaderboard box, emojis found online and copied and pasted
     with ui.card().classes(
@@ -1366,17 +1494,22 @@ async def leaderboard_page(
                     "text-gray-200 text-lg font-semibold"
                 )
 
-    # this is gonna be the rankings to show the users, and what colour u get for the name
-    # copied and pasted emoji from online
-    ui.label("🏅 Rank Colours").classes(
-        "text-black text-xl font-bold text-center mt-12 mx-auto block"
-    )
+    with ui.card().classes(
+        "mx-auto mt-12 p-8 shadow-lg rounded-2xl bg-white max-w-lg overflow-visible"
+    ):
+        ui.label("🏅 Rank Colours").classes(
+            "text-black text-2xl font-bold text-center mb-4"
+        ).style(gotham_font_style)
 
-    with ui.column().classes("mx-auto text-center text-black space-y-1 pb-16"):
-        ui.label("🥇 Gold = Rank 1")
-        ui.label("🥈 Silver = Rank 2")
-        ui.label("🥉 Bronze = Rank 3")
-        ui.label("⬜ White = Everyone else")
+        # line underneath
+        ui.separator().classes("my-2")
+
+        # items ranking
+        with ui.column().classes("space-y-4 text-center mt-4"):
+            ui.label("🥇 Gold = Rank 1").classes("text-black text-xl").style(gotham_font_style)
+            ui.label("🥈 Silver = Rank 2").classes("text-black text-xl").style(gotham_font_style)
+            ui.label("🥉 Bronze = Rank 3").classes("text-black text-xl").style(gotham_font_style)
+            ui.label("⬜ White = Everyone else").classes("text-black text-xl").style(gotham_font_style)
 
     returnpage_design = "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
     with ui.column().classes("gap-2 items-center"):
@@ -1384,7 +1517,7 @@ async def leaderboard_page(
             "Back to Main Page",
             on_click=lambda: ui.navigate.to(f"/user_main/{user_id}"),
             color=None,
-        ).classes(returnpage_design)
+        ).classes(returnpage_design).style(gotham_font_style)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1399,7 +1532,7 @@ async def friends_page(
 
     ui.label("Friendship Page").classes(
         "text-4xl font-bold text-black-300 tracking-wide mx-auto mb-8"
-    )
+    ).style(gotham_font_style)
 
     try:
         verify_authenticated_token(user_id, request, token_repo)
@@ -1418,8 +1551,8 @@ async def friends_page(
 
             # ADDING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
-                ui.label("Add a Friend (By Name)").classes("text-xl font-bold")
-                name_input = ui.input(label="Search user by name")
+                ui.label("Add a Friend (By Name)").classes("text-xl font-bold").style(gotham_font_style)
+                name_input = ui.input(label="Search user by name").style(gotham_font_style)
                 name_input.classes("bg-gray-100 rounded-xl px-4 py-2 w-64")
 
                 async def add_friend():
@@ -1458,12 +1591,12 @@ async def friends_page(
                     else:
                         ui.notify("Failed to send request")
 
-                ui.button("SEARCH", on_click=add_friend).classes("mt-2")
+                ui.button("SEARCH", on_click=add_friend).classes("mt-2").style(gotham_font_style)
 
             # DELEETING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
-                ui.label("Delete a Friend (By Name)").classes("text-xl font-bold")
-                delete_input = ui.input("Enter friend's name").classes("w-64")
+                ui.label("Delete a Friend (By Name)").classes("text-xl font-bold").style(gotham_font_style)
+                delete_input = ui.input("Enter friend's name").classes("w-64").style(gotham_font_style)
                 delete_input.classes("bg-gray-100 rounded-xl px-4 py-2 w-64")
 
                 async def delete_friend_by_name():
@@ -1495,9 +1628,9 @@ async def friends_page(
 
                 ui.button("DELETE FRIEND", on_click=delete_friend_by_name).classes(
                     "mt-2"
-                )
+                ).style(gotham_font_style)
 
-                ui.label("All Done?").classes("text-xl font-bold mt-10")
+                ui.label("All Done?").classes("text-xl font-bold mt-10").style(gotham_font_style)
                 returnpage_design = (
                     "bg-teal-500 hover:bg-teal-600 text-white rounded-full"
                 )
@@ -1516,7 +1649,7 @@ async def friends_page(
                 with ui.column().classes("gap-2 items-center"):
                     ui.label("Friend Requests (Accept/Decline)").classes(
                         "text-xl font-bold"
-                    )
+                    ).style(gotham_font_style)
                     requests_area = ui.column().classes("mt-2")
 
                     async def load_friend_requests():
@@ -1536,7 +1669,7 @@ async def friends_page(
                         # No requests
                         if resp.status_code == 404:
                             with requests_area:
-                                ui.label("No pending requests").classes("text-gray-500")
+                                ui.label("No pending requests").classes("text-gray-500").style(gotham_font_style)
                             return
 
                         if not resp.is_success:
@@ -1609,10 +1742,10 @@ async def friends_page(
                                         "Accept", on_click=accept, color=None
                                     ).classes(
                                         "bg-green-500 hover:bg-green-600 text-white"
-                                    )
+                                    ).style(gotham_font_style)
                                     ui.button(
                                         "Decline", on_click=decline, color=None
-                                    ).classes("bg-red-500 hover:bg-red-600 text-white")
+                                    ).classes("bg-red-500 hover:bg-red-600 text-white").style(gotham_font_style)
 
                     await load_friend_requests()
 
@@ -1621,7 +1754,7 @@ async def friends_page(
             ):
                 # RETUBRING THE LIST OF FRIENDS
                 # with ui.column().classes("gap-2 items-center"):
-                ui.label("Friends List").classes("text-xl font-bold")
+                ui.label("Friends List").classes("text-xl font-bold").style(gotham_font_style)
                 ui.separator().classes("w-full opacity-40")
                 friends_area = ui.column().classes("w-2/3 items-center gap-2")
 
@@ -1633,7 +1766,7 @@ async def friends_page(
 
                     if not resp.is_success:
                         with friends_area:
-                            ui.label("Failed to load friends").classes("text-red-500")
+                            ui.label("Failed to load friends").classes("text-red-500").style(gotham_font_style)
                         return
 
                     data = resp.json()
@@ -1643,7 +1776,7 @@ async def friends_page(
                         with friends_area:
                             ui.label(
                                 "You have no friends yet. Search a name to add a new friend!"
-                            ).classes("text-gray-500")
+                            ).classes("text-gray-500").style(gotham_font_style)
                         return
 
                     # List each friend
@@ -1655,6 +1788,206 @@ async def friends_page(
                             ):
                                 ui.label(name).classes(
                                     "text-lg text-gray-700 font-medium"
-                                )
+                                ).style(gotham_font_style)
 
                 await load_friends()
+
+@ui.page("/weekly_stats/{user_id}")
+async def weekly_stats_page(
+    user_id: str,
+    request: Request,
+    token_repo: TokenRepository = Depends(get_token_repository),
+):
+    ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
+
+    # Authenticate
+    token = await token_repo.get_token_by_user_id(user_id)
+    is_token_valid = token_repo.use_token(token, request.client.host, True)
+    if is_token_valid is not None:
+        ui.notify("Unauthorized user.")
+        ui.navigate.to("/")
+        return
+
+    with ui.column().classes("w-full items-center justify-center"):
+        ui.label("📊 Weekly Study Report").classes("text-3xl font-bold mb-8")
+
+    # where the stats will be shown
+    #stats_card = ui.card().classes("p-4")
+    #stats_container = ui.column().classes("w-full max-w-4xl")
+        main_container = ui.column().classes("w-full max-w-7xl gap-8")
+
+    def time_format(total_minutes: int) -> str:
+        hours = total_minutes // 60
+        minutes = total_minutes % 60
+        return f"{hours}h {minutes}m"
+
+    async def load_weekly_stats():
+        try:
+            async with httpx.AsyncClient(base_url=BASE_URL) as client:
+                # Get Weekly history
+                history_resp = await client.get(f"/v2/users/{user_id}/weekly-history?limit=8")
+
+                #Get current week for detailed repo
+                report_resp = await client.get(f"/v2/users/{user_id}/weekly-report")
+
+            if history_resp.is_success and report_resp.is_success:
+                weeks_data = history_resp.json()["weeks"] 
+                report_data = report_resp.json()  
+
+                #stats_container.clear()
+                main_container.clear()
+
+                with main_container:
+                    with ui.row().classes("w-full gap-8 items-stretch"):
+                        #with ui.card().classes("p-6 mb-4 bg-white shadow-lg"):
+                        with ui.card().classes("p-6 bg-white shadow-lg flex-1 border-l-4 border-blue-500"):
+                            ui.label("📅 Current Week Summary").classes("text-2xl font-bold mb-4 text-center w-full")
+                            current = report_data["current_week"]
+
+                            #Stats grid
+                            with ui.grid(columns=3).classes("gap-6 w-full col-span-2"):
+                                #Total Hours
+                                with ui.card().classes("p-5 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg text-center"):
+                                    ui.label("⏱️ Total Time").classes("text-lg test-gray-600 mb-2")
+                                    ui.label(f"{time_format(current['total_minutes'])}").classes("text-3xl font-bold text-blue-600")
+
+                                #Rank
+                                with ui.card().classes("p-5 bg-gradient-to-br from-green-50 to-green-100 rounded-lg text-center"):
+                                    ui.label("🏆 Rank").classes("text-lg test-gray-600 mb-2")
+                                    ui.label(f"#{current['rank']}").classes("text-3xl font-bold text-green-600")
+                                
+                                #Completion Rate
+                                with ui.card().classes("p-5 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg "):
+                                    ui.label("Completion Rate").classes("text-lg test-gray-600 mb-2")
+                                    #ui.label("✅ Completion").classes("text-lg text-gray-600 mb-1")
+                                    #ui.label("Rate").classes("text-lg text-gray-600 mb-3")
+                                    ui.label(f"#{current['completion_rate']}%").classes("text-3xl font-bold text-purple-600")
+
+                            #Sessions Info
+                            ui.label(
+                                f"Completed {current['completed_sessions']} of {current['total_sessions']} sessions"
+                                ).classes("text-center text-gray-600 mt-4")
+
+                            #Comparison with Previous Week
+                            #if report_data["previous_week"]["total_minutes"] > 0:
+                        with ui.card().classes("p-6 bg-white shadow-lg flex-1 flex flex-col"):
+                                ui.label("📈 Week-over-Week Comparison").classes("text-2xl font-bold mb-4 text-center w-full")
+
+                                comparison = report_data["comparison"]
+                                previous = report_data["previous_week"]
+
+                                #with ui.row().classes("gap-8 mb-4"):
+                                #    ui.label(f"Previous Week: {previous['total_hours']}h").classes("text-grey-600")
+                                #    ui.label(f"Current Week: {report_data['current_week']['total_hours']}h").classes("text-grey-600")
+                                with ui.column().classes("flex-1 flex items-center justify-center w-full"):
+                                    with ui.row().classes("gap-6 p-6 bg-gray-50 rounded-lg items-center justify-center w-full"):
+                                        with ui.column().classes("items-center"):
+                                            ui.label("Previous Week").classes("text-sm text-gray-500 mb-2")
+                                            ui.label(f"{time_format(previous['total_minutes'])}").classes("text-5xl font-bold text-gray-600")
+                                        
+                                        ui.label("→").classes("text-5xl text-gray-400 self-center")
+                                        
+                                        with ui.column().classes("items-center"):
+                                            ui.label("Current Week").classes("text-sm text-gray-500 mb-2")
+                                            ui.label(f"{time_format(current['total_minutes'])}").classes("text-5xl font-bold text-blue-600")
+
+                                if previous["total_minutes"] > 0:
+                                    # Improvement indicator
+                                    if comparison["is_improving"]:
+                                        icon = "⬆️"
+                                        color = "text-green-600"
+                                        message = "Great job! You're improving!"
+                                    else:
+                                        icon = "⬇️"
+                                        color = "text-red-600"
+                                        message = "Keep pushing! You can do better!"
+
+                                    ui.label(f"{icon} {message}").classes(f"text-lg {color} font-semibold") 
+
+                                    #with ui.row().classes("gap-8 mt-4"):
+                                    #    ui.label(
+                                    #        f"Minutes: {comparison['minutes-difference']:+d} ({comparison['percent_change']:+.1f}%)"
+                                    #    ).classes("text-gray-700")
+
+                                    #    if comparison['rank_change'] is not None:
+                                    #        rank_text = "improved" if comparison['rank_improved'] else "declined"
+                                    #        ui.label(f"Rank: {rank_text}").classes("text-gray-700")
+                                else:
+                                    ui.label("No previous week data yet. Keep studying to see your progress!").classes("text-gray-500 italic")
+
+                    with ui.row().classes("w-full gap-8"):
+
+                        with ui.card().classes("p-6 bg-white shadow-lg flex-1"):
+                            ui.label("📈 Study Progress Over Time").classes("text-xl font-bold mb-4 text-center w-full")
+
+                            if len(weeks_data) > 1:
+                                # Create plot data
+                                dates = [w['week_start'][:10] for w in reversed(weeks_data)]
+                                hours = [w['total_hours'] for w in reversed(weeks_data)]
+                                
+                                # Create plot
+                                fig = go.Figure()
+                                fig.add_trace(go.Bar(
+                                    x=dates,
+                                    y=hours,
+                                    name='Study Hours',
+                                    marker=dict(color='#3b82f6', opacity=0.8),
+                                    text=hours,
+                                    textposition='outside'
+                                ))
+                                
+                                fig.update_layout(
+                                    #title="Study Progress Over Time",
+                                    xaxis_title="Weeks",
+                                    yaxis_title="Hours Studied",
+                                    height=400,
+                                    margin=dict(l=50, r=50, t=30, b=50),
+                                    hovermode= 'x unified',
+                                    showlegend=False,
+                                    plot_bgcolor='rgba(0,0,0,0)',
+                                    paper_bgcolor='rgba(0,0,0,0)'
+                                )
+                                fig.update_xaxes(showgrid=False)
+                                fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
+                                ui.plotly(fig).classes("w-full")
+                            else:
+                                ui.label("Need more weeks of data to display chart").classes("text-center text-gray-500 py-16")
+
+                        #Weekly History Table
+                        with ui.card().classes("p-8 bg-white shadow-lg flex-1"):
+                            ui.label("📊 Weekly History").classes("text-2xl font-bold mb-4")
+
+                            if weeks_data:
+                                # Table headers
+                                columns = [
+                                    {"name": "week", "label": "Week", "field": "week", "align": "left"},
+                                    {"name": "hours", "label": "Time", "field": "hours", "align": "center"},
+                                    {"name": "sessions", "label": "Sessions", "field": "sessions", "align": "center"},
+                                    {"name": "completion", "label": "Completion", "field": "completion", "align": "center"},
+                                    {"name": "rank", "label": "Rank", "field": "rank", "align": "center"},
+                                ]
+                                
+                                # Format data for table
+                                rows = []
+                                for week in weeks_data:
+                                    rows.append({
+                                        "week": f"{week['week_start'][:10]} to {week['week_end'][:10]}",
+                                        "hours": f"{time_format(week['total_minutes'])}",
+                                        "sessions": f"{week['completed_sessions']}/{week['total_sessions']}",
+                                        "completion": f"{week['completion_rate']}%",
+                                        "rank": f"#{week['rank']}" if week['rank'] else "N/A"
+                                    })
+                                
+                                ui.table(columns=columns, rows=rows).classes("w-full")
+                            else:
+                                ui.label("No weekly data available yet.").classes("text-gray-500")
+            else:
+                ui.notify("Failed to load weekly stats", type="negative")
+        except Exception as e:
+            ui.notify(f"Error: {str(e)}", type="negative")
+
+    with ui.row().classes("gap-4 mt-8 items-center"):
+        ui.button("🔄 Refresh Stats", on_click=load_weekly_stats).classes("bg-blue-500")
+        ui.button("⬅️ Back to Dashboard", on_click=lambda: ui.navigate.to(f"/user_main/{user_id}")).classes("bg-grey-500")        
+
+    await load_weekly_stats() 
