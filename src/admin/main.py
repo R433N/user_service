@@ -310,32 +310,6 @@ async def show_admin_password_dialog():
         return False
 
 
-# def verify_authenticated_token(
-#     user_id: str,
-#     request: Request,
-#     token_repo: TokenRepository = Depends(get_token_repository),
-# ):
-#     try:
-#         if (("auth_token" in app.storage.user) is False) or (
-#             ("user_id" in app.storage.user) is False
-#             or ("name" in app.storage.user) is False
-#             or ("email" in app.storage.user) is False
-#         ):
-#             ui.navigate.to("/")
-#             return
-#         token = app.storage.user["auth_token"]
-#         if app.storage.user["user_id"] != user_id:
-#             ui.notify("User not Found")
-#             ui.navigate.to("/")
-#             return
-#         is_token_valid = token_repo.use_token(token, request.client.host, True)
-#         if is_token_valid is not None:
-#             ui.notify("Unautrized user")
-#             ui.navigate.to("/")
-#     except Exception as e:
-#         print(e)
-
-
 def verify_authenticated_token(
     user_id: str,
     request: Request,
@@ -519,6 +493,7 @@ async def user_sessions_list(
             "field": "start_time",
             "required": True,
             "align": "left",
+            "sortable": True,
         },
         {
             "name": "end_time",
@@ -549,9 +524,17 @@ async def user_sessions_list(
             "align": "left",
         },
     ]
-    ui.table(columns=columns, rows=rows, row_key="id").classes(
-        "rounded-xl shadow-md bg-white"
-    ).props(
+    ui.table(
+        columns=columns,
+        rows=rows,
+        row_key="id",
+        pagination={
+            "rowsPerPage": 20,
+            "descending": True,
+            "sortBy": "start_time",
+            "page": 1,
+        },
+    ).classes("rounded-xl shadow-md bg-white").props(
         """
         flat
         bordered
