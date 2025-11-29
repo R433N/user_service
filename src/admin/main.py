@@ -31,32 +31,6 @@ from src.event_service.weekly_stats_repository import (
 )
 
 
-# glowing stuff for rank 1
-# in rank1 animtte it is where it does the pulsing, and colour
-# https://prismic.io/blog/css-text-animations   and got the neon glow #9
-# !important overrids other things
-ui.add_head_html(
-    """
-<style>
-    body, html, .nicegui-content, .nicegui-column, .page-container, .q-page {
-    margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
-    }
-    @keyframes pulse-glow {
-        0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
-        50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
-        100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
-    }
-    .rank1-animate {
-        animation: pulse-glow 1.7s infinite ease-in-out;
-        color: #FFD700 !important;
-        font-weight: 900 !important;
-    }
-  
-</style>
-"""
-)
 custom_button_class = "border rounded-full"
 custom_button_style = (
     "width: 235px;"
@@ -1480,6 +1454,33 @@ async def leaderboard_page(
         return
     # get the json that is the same that is outputted in our endpoint
     data = resp.json().get("leaderboard", [])
+    
+    # glowing stuff for rank 1
+    # in rank1 animtte it is where it does the pulsing, and colour
+    # https://prismic.io/blog/css-text-animations   and got the neon glow #9
+    # !important overrids other things
+    ui.add_head_html(
+        """
+    <style>
+        body, html, .nicegui-content, .nicegui-column, .page-container, .q-page {
+        margin: 0 !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+        }
+        @keyframes pulse-glow {
+            0%   { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+            50%  { text-shadow: 0 0 28px rgba(255,215,0,1),   0 0 40px rgba(255,215,0,0.85); }
+            100% { text-shadow: 0 0 12px rgba(255,215,0,0.6), 0 0 20px rgba(255,215,0,0.9); }
+        }
+        .rank1-animate {
+            animation: pulse-glow 1.7s infinite ease-in-out;
+            color: #FFD700 !important;
+            font-weight: 900 !important;
+        }
+    
+    </style>
+    """
+    )
 
     # ===== Rank font scaling =====
     def rank_size(rank: int) -> str:
