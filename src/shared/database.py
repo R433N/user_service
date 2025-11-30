@@ -9,10 +9,10 @@ engine = None
 def get_db():
     global engine
     if not engine:
-        host = os.environ["DATABASE_HOST"]
-        username = os.environ["DATABASE_USER"]
-        password = os.environ["DATABASE_PASSWORD"]
-        database = os.environ["DATABASE_NAME"]
+        host = os.environ["POSTGRES_HOST"]
+        username = os.environ["POSTGRES_USER"]
+        password = os.environ["POSTGRES_PASSWORD"]
+        database = os.environ["POSTGRES_NAME"]
 
         DATABASE_URL = (
             f"postgresql+psycopg2://{username}:{password}@{host}:5432/{database}"
