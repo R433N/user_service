@@ -252,6 +252,7 @@ refresh_button = (
     "border-radius: 30px;"
     "font-family: 'GothamPro Medium', serif;"
 )
+# -------------------------------------------------------------
 logger = logging.getLogger("uvicorn.error")
 load_dotenv()
 BASE_URL = os.getenv("BASE_URL")
@@ -352,7 +353,6 @@ async def user_list(user_repo: UserRepository, token_repo: TokenRepository) -> N
                 ui.notify(f"Deleted user '{user['id']}'")
             else:
                 ui.notify(f"Unable to delete user `{user['id']}'")
-            # have to refresh to see updates???
         user_list.refresh()
 
     button = ui.button(on_click=delete, icon="delete")
@@ -407,7 +407,6 @@ def format_time(dt):
 async def user_sessions_list(
     user_id: str,
     study_session_repo: StudySessionRepository,
-    user_repo: UserRepository,
 ) -> None:
     pairs = await study_session_repo.list_with_room_by_user(user_id)
     rows = []
@@ -940,8 +939,6 @@ async def user_main_index(
         except Exception as e:
             print(e)
 
-        # function for joining a created room
-
     async def join_room():
         room_code = room_code_input.value
         if not room_code or len(room_code) != 4:
@@ -972,12 +969,6 @@ async def user_main_index(
         ui.notify(f"Joined room {room_code}")
         ui.navigate.to(f"/room/{room_code}/{user_id}")
 
-    # creating a new card and labels + buttons
-    # with ui.row().classes("mx-auto").style("justify-content: center; align-items: center;").style(card_outline):
-    #     with ui.card().classes("mx-auto ").style(card_main_page_style):
-    #         ui.label("Timer").classes("text-xl font-bold")
-    #         ui.button("Start Timer",on_click=lambda: start_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
-    #         ui.button("End Timer",on_click=lambda: stop_timer(user),icon="lock_reset", color=None).classes(custom_button_class).style(custom_button_style)
     user_id = str(user.id)
     with ui.card().classes("mx-auto").style(card_main_page_style):
         ui.label("Join Room").classes("text-xl font-bold")
@@ -1005,9 +996,7 @@ async def user_main_index(
         ui.link("User Account", f"/user_account/{user_id}").style(navbar_links_style)
         ui.link("Leaderboard", f"/leaderboard/{user_id}").style(navbar_links_style)
         ui.link("Friends", f"/friends_page/{user_id}").style(navbar_links_style)
-        # ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
         ui.link("Weekly Stats", f"/weekly_stats/{user_id}").style(navbar_links_style)
-        # ui.button("Log Out", on_click=log_out, color=None).style(navbar_links_style).classes("absolute top-0 right-0 m-4")
         ui.link("Reports", f"/report/{user_id}").style(navbar_links_style)
         ui.button("Log Out", on_click=log_out, color=None).style(
             navbar_links_style
@@ -1102,7 +1091,7 @@ async def room_page_index(
         except Exception:
             pass
 
-    state_timer = ui.timer(1, state_time, active=True)
+    ui.timer(1, state_time, active=True)
 
     async def start_timer(user):
         try:
@@ -1454,7 +1443,7 @@ async def leaderboard_page(
         return
     # get the json that is the same that is outputted in our endpoint
     data = resp.json().get("leaderboard", [])
-    
+
     # glowing stuff for rank 1
     # in rank1 animtte it is where it does the pulsing, and colour
     # https://prismic.io/blog/css-text-animations   and got the neon glow #9
@@ -1602,10 +1591,6 @@ async def friends_page(
         with ui.column().classes(
             "w-2/5 bg-white shadow-xl rounded-2xl p-8 gap-10 items-center"
         ):
-
-            # with ui.column().classes(
-            # "w-1/2 mx-auto bg-white shadow-xl rounded-2xl p-10 gap-10 items-center"
-            # ):
 
             # ADDING FRIENDS BY NAME
             with ui.column().classes("gap-2 items-center"):
@@ -1833,7 +1818,6 @@ async def friends_page(
                 "w-full bg-white shadow-xl rounded-2xl p-8 items-center gap-4"
             ):
                 # RETUBRING THE LIST OF FRIENDS
-                # with ui.column().classes("gap-2 items-center"):
                 ui.label("Friends List").classes("text-xl font-bold").style(
                     gotham_font_style
                 )
@@ -1896,9 +1880,6 @@ async def weekly_stats_page(
     with ui.column().classes("w-full items-center justify-center"):
         ui.label("📊 Weekly Study Report").classes("text-3xl font-bold mb-8")
 
-        # where the stats will be shown
-        # stats_card = ui.card().classes("p-4")
-        # stats_container = ui.column().classes("w-full max-w-4xl")
         main_container = ui.column().classes("w-full max-w-7xl gap-8")
 
     def time_format(total_minutes: int) -> str:
@@ -1921,7 +1902,6 @@ async def weekly_stats_page(
                 weeks_data = history_resp.json()["weeks"]
                 report_data = report_resp.json()
 
-                # stats_container.clear()
                 main_container.clear()
 
                 with main_container:
@@ -1966,8 +1946,6 @@ async def weekly_stats_page(
                                     ui.label("Completion Rate").classes(
                                         "text-lg test-gray-600 mb-2"
                                     )
-                                    # ui.label("✅ Completion").classes("text-lg text-gray-600 mb-1")
-                                    # ui.label("Rate").classes("text-lg text-gray-600 mb-3")
                                     ui.label(f"#{current['completion_rate']}%").classes(
                                         "text-3xl font-bold text-purple-600"
                                     )
@@ -1978,7 +1956,6 @@ async def weekly_stats_page(
                             ).classes("text-center text-gray-600 mt-4")
 
                             # Comparison with Previous Week
-                            # if report_data["previous_week"]["total_minutes"] > 0:
                         with ui.card().classes(
                             "p-6 bg-white shadow-lg flex-1 flex flex-col"
                         ):
@@ -1989,9 +1966,6 @@ async def weekly_stats_page(
                             comparison = report_data["comparison"]
                             previous = report_data["previous_week"]
 
-                            # with ui.row().classes("gap-8 mb-4"):
-                            #    ui.label(f"Previous Week: {previous['total_hours']}h").classes("text-grey-600")
-                            #    ui.label(f"Current Week: {report_data['current_week']['total_hours']}h").classes("text-grey-600")
                             with ui.column().classes(
                                 "flex-1 flex items-center justify-center w-full"
                             ):
@@ -2033,14 +2007,6 @@ async def weekly_stats_page(
                                     f"text-lg {color} font-semibold"
                                 )
 
-                                # with ui.row().classes("gap-8 mt-4"):
-                                #    ui.label(
-                                #        f"Minutes: {comparison['minutes-difference']:+d} ({comparison['percent_change']:+.1f}%)"
-                                #    ).classes("text-gray-700")
-
-                                #    if comparison['rank_change'] is not None:
-                                #        rank_text = "improved" if comparison['rank_improved'] else "declined"
-                                #        ui.label(f"Rank: {rank_text}").classes("text-gray-700")
                             else:
                                 ui.label(
                                     "No previous week data yet. Keep studying to see your progress!"

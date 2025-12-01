@@ -85,18 +85,8 @@ class UserRepository:
                 tier=tier,
             )
 
-        # except (
-        #     IntegrityError
-        # ):  # since api will catch this, also import it at top of page
-        #     self.session.rollback()
-        #     ui.notify(
-        #         f"User with name: '{name}' or email: '{email}' already exists. Please try again."
-        #     )
-        #     raise ValueError("Duplicate username or email.")
-
-        except Exception as e:
+        except Exception:
             self.session.rollback()
-            # ui.notify(f"Unexpected error: {e}")
             raise
 
     async def delete(self, id: uuid) -> None:
@@ -173,9 +163,6 @@ class UserRepository:
 
         return user
 
-    # This is for the new functionality in Let us Rest for the user endpoints
-    # Teacher said to add new fucntionaloty as needed.
-
     async def update_user(self, user_id: str, updates: dict):
         """Update a user's fields given their ID (stored as string)."""
 
@@ -185,7 +172,6 @@ class UserRepository:
 
         new_password = updates.pop("new_password", None)
         if new_password:
-            # updates["password"] = new_password
             updates["password"] = Password.get_password_hash(new_password)
         stmt = (
             update(User)
