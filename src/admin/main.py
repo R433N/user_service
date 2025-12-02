@@ -285,12 +285,15 @@ async def show_admin_password_dialog():
         return False
 
 
+# Verify that the users' authentication token is still valid
 def verify_authenticated_token(
     user_id: str,
     request: Request,
     token_repo: TokenRepository = Depends(get_token_repository),
 ):
     try:
+        # Validates whether the stored authentication token is valid
+        # and whether the current NiceGUI session belongs to the user
         if (("auth_token" in app.storage.user) is False) or (
             ("user_id" in app.storage.user) is False
             or ("name" in app.storage.user) is False
@@ -298,9 +301,11 @@ def verify_authenticated_token(
         ):
             return False
 
+        # Checks if a user attempting to access is a stored user
         if app.storage.user["user_id"] != user_id:
             return False
 
+        # Validate the token using the token repo's use_token function
         token = app.storage.user["auth_token"]
         is_token_valid = token_repo.use_token(token, request.client.host, True)
         if is_token_valid is not None:
@@ -310,6 +315,7 @@ def verify_authenticated_token(
         print(e)
 
 
+# Display the final success message
 async def notify_success():
     n = ui.notification(timeout=None)
     for i in range(10):
@@ -519,14 +525,15 @@ async def user_sessions_list(
     )
 
 
+# Main login page
 @ui.page("/")
 async def normal_index(
-    request: Request,
     user_repo: UserRepository = Depends(get_user_repository),
 ):
 
     async def log_in() -> None:
         try:
+            # Get user info by their email
             user = await user_repo.get_by_email(email.value)
             if user is None:
                 ui.notify("User does not exisits. Please try again!")
@@ -535,10 +542,13 @@ async def normal_index(
                 ui.notify("Empty email or password")
                 return
 
+            # Verify a user by password
             result = await user_repo.log_in(email=email.value, password=password.value)
             if not result:
                 ui.notify("Invalid password")
                 return
+
+            # Create an authentication payload using the method our professor provided
             utc_now = datetime.now(timezone.utc)
             expiry_date = utc_now + timedelta(hours=1)
             payload = {
@@ -547,11 +557,14 @@ async def normal_index(
                 "expiry": expiry_date.strftime("%Y-%m-%d %H:%M:%S"),
             }
 
+            # Request the backend to generate a token
             async with httpx.AsyncClient(base_url=BASE_URL) as client:
                 resp = await client.post("/v2/authentications/", json=payload)
+
             if resp.is_success:
                 data = resp.json()
                 token = data["result"]["token"][0]
+
                 app.storage.user["auth_token"] = token
                 app.storage.user["user_id"] = str(user.id)
                 app.storage.user["name"] = user.name
@@ -562,7 +575,6 @@ async def normal_index(
                 ui.navigate.to(f"/user_main/{str(user.id)}")
             else:
                 ui.notify("Fail")
-
         except Exception as e:
             ui.notify(f"Login failed: {e}")
 
@@ -597,6 +609,7 @@ async def normal_index(
         ).classes(custom_button_class).style(custom_button_style)
 
 
+# Admin page
 @ui.page("/admin/{user_id}")
 async def index(
     user_id: str,
@@ -607,12 +620,14 @@ async def index(
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
     try:
+        # Authentication check
         if not verify_authenticated_token(user_id, request, token_repo):
             ui.navigate.to("/")
             return
     except Exception as e:
         print(e)
 
+    # A user can only access to the admin page only if they have a tier with 5
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         ui.navigate.to("/")
@@ -632,6 +647,7 @@ async def index(
         await user_list(user_repo, token_repo)
 
 
+# A page to create a user account
 @ui.page("/create_account")
 async def create_user_index(
     user_repo: UserRepository = Depends(get_user_repository),
@@ -650,10 +666,11 @@ async def create_user_index(
             ui.notify("Answer all three questions.")
             return
 
+        # A usre answer three questions once they create their account
         linked_question = [first_ans.value, second_ans.value, third_ans.value]
 
+        # Randomly assign one question to the user's database
         chosen_question = random.randint(0, 2)
-
         is_question_saved = await user_repo.save_security_qeustion(
             user.id, chosen_question, linked_question[chosen_question]
         )
@@ -666,6 +683,7 @@ async def create_user_index(
         utc_now = datetime.now(timezone.utc)
         expiry_date = utc_now + timedelta(hours=1)
 
+        # Create the JWT token by using the payload
         if user.id is not None:
             header = {"alg": "RS256"}
             payload = {
@@ -679,6 +697,7 @@ async def create_user_index(
 
         ui.notify("Account created")
 
+        # Initilize a user's info
         name.value = ""
         email.value = ""
         password.value = ""
@@ -724,6 +743,7 @@ async def verify_email_index(
 ):
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
+    # Valdiates the email and checks if the user exists
     async def verify_email():
         try:
             if not email.value:
@@ -750,6 +770,7 @@ async def verify_email_index(
         ui.link("Back to login", "/").classes("text-sm")
 
 
+# Page where a user can answer their one of security questions
 @ui.page("/forget_password/{user_id}")
 async def forget_password_index(
     user_id: str,
@@ -759,8 +780,10 @@ async def forget_password_index(
     user = await user_repo.get_by_user_id(user_id)
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
 
+    # Handles the actual password reset logic
     async def reset_password(user):
         try:
+            # Valdiate a security qeustion
             if str(user.id) != user_id or user.security_answer != security_answer.value:
                 ui.notify("Wrong security answer")
                 return
@@ -769,6 +792,7 @@ async def forget_password_index(
             utc_now = datetime.now(timezone.utc)
             expiry_date = utc_now + timedelta(hours=1)
 
+            # Create a token using the payload
             if user_id is not None:
                 header = {"alg": "RS256"}
                 payload = {
@@ -779,10 +803,13 @@ async def forget_password_index(
                 token = jwt.encode(header, payload, private_key).decode("utf-8")
                 # create a new token and deactivate the old one if a user already has one
                 await token_repo.create(user_id, token)
+
+            # Confirm both passwords match
             if new_password.value != confirm_password.value:
                 ui.notify("new password and confirm password do not match")
                 return
 
+            # Update the endpoint using updating endpoint
             data = {
                 "token": {"jwt": token},
                 "update_in": {
@@ -821,6 +848,7 @@ async def forget_password_index(
         ui.link("Back to login", "/").classes("text-sm")
 
 
+# Page displaying a full report of the user's study sessions
 @ui.page("/report/{user_id}")
 async def report_index(
     user_id: str,
@@ -831,12 +859,14 @@ async def report_index(
 ):
 
     ui.element("div").classes("absolute inset-0 bg-[#e6f7ff] -z-10")
+    # Validate the user's token
     try:
         if not verify_authenticated_token(user_id, request, token_repo):
             ui.navigate.to("/")
             return
     except Exception as e:
         print(e)
+
     user = await user_repo.get_by_user_id(user_id)
     if not user:
         ui.notify("User not found")
@@ -862,6 +892,7 @@ async def report_index(
             ).classes(returnpage_design)
 
 
+# A page users observe after they login their account
 @ui.page("/user_main/{user_id}")
 async def user_main_index(
     user_id: str,
@@ -882,7 +913,10 @@ async def user_main_index(
         print(e)
 
     async def log_out():
+        # Assign a existing token in the storate
         token = app.storage.user["auth_token"]
+
+        # Call the Delete endpoint
         payload = {"jwt": token}
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
             resp = await client.request(
@@ -890,16 +924,21 @@ async def user_main_index(
                 "/v2/authentications/",
                 json=payload,
             )
+
         if resp.is_success is False:
             ui.notify("Fail")
             return
+
+        # Clear the user's session data
         app.storage.user.pop("auth_token")
         app.storage.user.pop("user_id")
         app.storage.user.pop("name")
         app.storage.user.pop("email")
+
         await notify_success()
         ui.navigate.to("/")
 
+    # Create a new private study room for the user
     async def create_private_room():
         try:
             project_name = project_name_input.value
@@ -916,6 +955,8 @@ async def user_main_index(
             # create rooms and give host priorities
             total_time = 60 * study_session_repo.get_next_session_duration(user_id)
             room_id = room_repo.create_room(user_id, room_code, project_name)
+
+            # Store data in room repository
             rooms[room_code] = {
                 "room_id": room_id,
                 "host_id": user_id,
@@ -929,6 +970,7 @@ async def user_main_index(
             }
             app.storage.general["rooms"] = rooms
 
+            # Create a study session for the host
             study_session_repo.create(
                 user_id,
                 room_id,
@@ -939,6 +981,7 @@ async def user_main_index(
         except Exception as e:
             print(e)
 
+    # Join an existing room by inserting 4 digits room code
     async def join_room():
         room_code = room_code_input.value
         if not room_code or len(room_code) != 4:
@@ -1003,7 +1046,7 @@ async def user_main_index(
         ).classes("absolute top-0 right-0 m-4")
 
 
-# creating the new page for the private room
+# A page for the private room
 @ui.page("/room/{room_code}/{user_id}")
 async def room_page_index(
     room_code: str,
@@ -1025,6 +1068,8 @@ async def room_page_index(
     rooms = app.storage.general.get("rooms", {})
     timer = None
 
+    # The countdown function for the room timer
+    # Run every second when active
     def tick():
         nonlocal timer
         try:
@@ -1036,10 +1081,13 @@ async def room_page_index(
 
             remaining_seconds = rooms[room_code]["remaining_seconds"]
             status = rooms[room_code]["study_session_status"]
+            # status 0 means stop
             if status == 0:
                 return
+            # Status 1 means start
             if status == 1:
                 if remaining_seconds <= 0:
+                    # This is when the room is deleted or ended
                     if timer:
                         timer.active = False
                     try:
@@ -1049,6 +1097,8 @@ async def room_page_index(
                     return
 
                 room = rooms[room_code]
+
+                # Only host can decrements the timer
                 is_host_now = room["host_id"] == str(user.id)
                 if not is_host_now:
                     try:
@@ -1069,8 +1119,7 @@ async def room_page_index(
             pass
         return
 
-    state_timer = None
-
+    # Checks whether both the host has started the session and current user is active
     def state_time():
         try:
             rooms = app.storage.general.get("rooms", {})
@@ -1084,6 +1133,8 @@ async def room_page_index(
 
             host_status = rooms[room_code]["study_session_status"]
             user_status = rooms[room_code]["status"][user_id]
+
+            # Calls tick only when both host and user are active
             if host_status == 1 and user_status == 1:
                 tick()
         except RuntimeError:
@@ -1091,8 +1142,10 @@ async def room_page_index(
         except Exception:
             pass
 
+    # Checks the state timer every second
     ui.timer(1, state_time, active=True)
 
+    # Start the room timer only if the host press the start timer funciton
     async def start_timer(user):
         try:
             if uuid.UUID(user_id) != user.id:
@@ -1108,10 +1161,13 @@ async def room_page_index(
             rooms[room_code]["study_session_status"] = 1
             participants = rooms[room_code]["participants"]
             room_id = rooms[room_code]["room_id"]
+
+            # Set all participants to active
             for participant_id in participants:
                 study_session_repo.update_status(participant_id, room_id, 1)
-
                 rooms[room_code]["status"][participant_id] = 1
+
+            # Update the room's status to active
             room_repo.update_start_time(user_id, room_id, 1)
             dispatcher.dispatch("timer_started", user_id)
             weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False)
@@ -1120,6 +1176,7 @@ async def room_page_index(
         except Exception as e:
             ui.notify(e)
 
+    # Mark the session as completed for all participants
     async def stop_timer(user):
         try:
             rooms = app.storage.general.get("rooms", {})
@@ -1130,8 +1187,13 @@ async def room_page_index(
                 return
 
             room = rooms[room_code]
+
+            # Stop the local timer
             timer.active = False
+
             is_host_now = room["host_id"] == str(user.id)
+
+            # Mark as completed
             rooms[room_code]["status"][user_id] = 2
             room_id = rooms[room_code]["room_id"]
             study_session_repo.complete_session(user_id, room_id)
@@ -1149,11 +1211,11 @@ async def room_page_index(
 
             remaining_seconds = rooms[room_code]["remaining_seconds"]
             total_seconds = rooms[room_code]["total_time"]
-            # In seconds
+
+            # Compute the actual study time in seconds
             study_time = total_seconds - remaining_seconds
             user_repo.increment_minutes(user_id, study_time)
-
-            participants = rooms[room_code]["participants"]  # dict of {user_id: name}
+            participants = rooms[room_code]["participants"]
 
             for participant_id in participants.keys():
                 study_session_repo.complete_session(participant_id, room_id)
@@ -1248,6 +1310,7 @@ async def room_page_index(
     show_ui()
 
 
+# A page for user's account management
 @ui.page("/user_account/{user_id}")
 async def manage_user_account_index(
     user_id: str,
@@ -1269,6 +1332,7 @@ async def manage_user_account_index(
     avatar = f"/users/{str(user_id)}/avatar"
     payload = {"jwt": token}
 
+    # Delete the user including their JWT token by calling the Delete API
     async def delete_user():
         async with httpx.AsyncClient(base_url=BASE_URL) as client:
             resp = await client.request(
@@ -1337,6 +1401,7 @@ async def user_update_index(
     except Exception as e:
         print(e)
 
+    # Sends updated user data, such as name, email, and password to the backend
     async def update_user():
         payload = {
             "token": {"jwt": token},
@@ -1358,6 +1423,7 @@ async def user_update_index(
         else:
             ui.notify("Fail")
 
+    # Upload a new avatar
     async def upload_avatar(e: events.UploadEventArguments):
         try:
             import mimetypes
@@ -1418,6 +1484,7 @@ async def user_update_index(
         ).classes(returnpage_design).style(gotham_font_style)
 
 
+# A global leaderboard page
 @ui.page("/leaderboard/{user_id}")
 async def leaderboard_page(
     user_id: str,
@@ -1565,8 +1632,7 @@ async def leaderboard_page(
         ).classes(returnpage_design).style(gotham_font_style)
 
 
-# --------------------------------------------------------------------------------------------
-#  WORK ON ALL OF THIS
+# A page for manageming friends
 @ui.page("/friends_page/{user_id}")
 async def friends_page(
     user_id: str,
