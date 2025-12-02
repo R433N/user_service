@@ -880,7 +880,7 @@ async def report_index(
 
     # Wrap table in a centered card
     with ui.card().classes("mx-auto p-6 rounded-2xl shadow-md bg-white max-w-6xl"):
-        await user_sessions_list(user_id, study_session_repo, user_repo)
+        await user_sessions_list(user_id, study_session_repo)
 
     # Back button centered below
     with ui.column().classes("w-full items-center mt-8 mb-10"):
