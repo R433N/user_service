@@ -307,6 +307,7 @@ def verify_authenticated_token(
 
         # Validate the token using the token repo's use_token function
         token = app.storage.user["auth_token"]
+
         is_token_valid = token_repo.use_token(token, request.client.host, True)
         if is_token_valid is not None:
             return False
