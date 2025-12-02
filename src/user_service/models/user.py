@@ -89,12 +89,14 @@ class UserRepository:
             self.session.rollback()
             raise
 
+    # Delete the user from the db
     async def delete(self, id: uuid) -> None:
         stmt = delete(User).where(User.id == id)
         result = self.session.execute(stmt)
         self.session.commit()
         return result
 
+    # Save one of three security questions into the db
     async def save_security_qeustion(
         self, id: uuid, question: int, answer: str
     ) -> bool:
@@ -124,6 +126,7 @@ class UserRepository:
             return False
         return True
 
+    # Get a verified user's id by their name
     async def get_user_id(self, name: str) -> UUID:
         stmt = select(User).where(User.name == name)
         result = self.session.execute(stmt).scalar_one_or_none()
@@ -188,53 +191,6 @@ class UserRepository:
 
         updated_user = self.session.query(User).filter(User.id == str(user_id)).first()
         return updated_user
-
-    async def delete_by_id(self, user_id: str) -> bool:
-        """Delete a user by ID (DB-agnostic, works in SQLite and Postgres)."""
-        user = await self.get_by_user_id(user_id)
-        if not user:
-            return False
-
-        self.session.delete(user)
-        self.session.commit()
-        return True
-
-    async def update_password(self, user_id: str, new_password: str):
-        """Update the user's password hash."""
-        try:
-            uid = uuid.UUID(user_id)
-        except (ValueError, TypeError):
-            return False
-
-        hashed = Password.get_password_hash(new_password)
-        stmt = update(User).where(User.id == uid).values(password=hashed)
-        result = self.session.execute(stmt)
-        self.session.commit()
-        return result.rowcount > 0
-
-    async def update_password_by_email(
-        self, email: EmailStr, new_password: str
-    ) -> bool:
-        # email = str(email)
-        hashed = Password.get_password_hash(new_password)
-        user_query = select(User).where(User.email == email.value)
-        result = self.session.execute(user_query).scalar_one_or_none()
-        if not result:
-            return False
-
-        stmt = update(User).where(User.email == email).values(password=hashed)
-        res = self.session.execute(stmt)
-        self.session.commit()
-        if res.rowcount > 0:
-            return True
-        return False
-
-    async def verify_password(self, user, password: str) -> bool:
-        """Verify that a plain password matches the stored hashed password."""
-        try:
-            return Password.verify(password, user.password) or user.password == password
-        except Exception:
-            return user.password == password
 
     async def verify_user_by_name_and_password(self, name: str, password: str) -> bool:
         user_query = select(User).where(
