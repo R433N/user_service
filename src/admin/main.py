@@ -1283,7 +1283,7 @@ async def room_page_index(
                 if is_host:
                     ui.button("Start", on_click=lambda: start_timer(user)).style(
                         room_button_start
-                    )
+                    ).tooltip("Only host can start the timer")
                     ui.label(f"Room Code: {room_code} (Host)").classes(
                         "text-xl font-bold"
                     )
