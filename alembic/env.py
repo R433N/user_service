@@ -1,6 +1,7 @@
 import sys
 import os
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
+
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from logging.config import fileConfig
 
@@ -10,9 +11,9 @@ from user_service.models.user import Base
 from alembic import context
 
 
-
 from dotenv import load_dotenv
 import os
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
@@ -23,7 +24,10 @@ load_dotenv()
 section = config.config_ini_section
 config.set_section_option(section, "DATABASE_HOST", os.environ.get("POSTGRES_HOST"))
 config.set_section_option(section, "DATABASE_USER", os.environ.get("POSTGRES_USER"))
-config.set_section_option(section, "DATABASE_PASSWORD", os.environ.get("POSTGRES_PASSWORD"))
+config.set_section_option(
+    section, "DATABASE_PASSWORD", os.environ.get("POSTGRES_PASSWORD")
+)
+config.set_section_option(section, "DATABASE_NAME", os.environ.get("POSTGRES_NAME"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -81,9 +85,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
             context.run_migrations()

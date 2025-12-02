@@ -18,9 +18,9 @@ from .models.token import get_token_repository, TokenRepository
 from fastapi import UploadFile, File
 from fastapi.responses import FileResponse
 from src.event_service.event_routes import router as events_router
-from src.event_service.weekly_stats_repository import(
-    WeeklyStatsRepository, 
-    get_weekly_stats_repository
+from src.event_service.weekly_stats_repository import (
+    WeeklyStatsRepository,
+    get_weekly_stats_repository,
 )
 from src.event_service.weekly_reports_routes import router as weekly_report_router
 
@@ -47,7 +47,7 @@ from shared.database import get_db
 
 
 logger = logging.getLogger("uvicorn.error")
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None)
 rate_limit = 10
 private_key = None
 
@@ -134,8 +134,9 @@ async def get_user(id: str, user_repo: UserRepository = Depends(get_user_reposit
 app.include_router(events_router)
 # include analytics routes
 app.include_router(analytics_router)
-#include weekly report routes
+# include weekly report routes
 app.include_router(weekly_report_router)
+
 
 # Send friend request
 @app.post("/friend-request/")
@@ -873,6 +874,7 @@ async def get_next_session_length(user_id: UUID, db: Session = Depends(get_db)):
 
 active_sessions = {}
 
+
 @app.post("/v2/users/{user_id}/start-timer")
 async def start_timer(
     user_id: str,
@@ -897,7 +899,7 @@ async def start_timer(
     # run the session and recored the start time
     active_sessions[user_id] = datetime.now()
 
-    weekly_repo.increment_session_count(uuid.UUID(user_id), completed = False)
+    weekly_repo.increment_session_count(uuid.UUID(user_id), completed=False)
 
     return {"detail": f"Started timer for user {user.name}"}
 
@@ -926,11 +928,11 @@ async def stop_timer(
     # create a variable that I can subtract from, by grabbing the start time
     start_time = active_sessions.pop(user_id)
     elapsed_seconds = int((datetime.now() - start_time).total_seconds())
-    elapsed_minutes = int (elapsed_seconds / 60)
+    elapsed_minutes = int(elapsed_seconds / 60)
 
     if elapsed_minutes < 1:
         response.status_code = 400
-        return 
+        return
         {
             "detail": f"Timer too short. Ran for {elapsed_seconds} seconds, need at least 60 seconds (1 minute)."
         }
@@ -938,7 +940,7 @@ async def stop_timer(
     # update the user by calling our increment minutes function
     updated_user = user_repo.increment_minutes(user_id, elapsed_seconds)
 
-    #To Track Weekly Stats
+    # To Track Weekly Stats
     weekly_repo.add_minutes_to_week(uuid.UUID(user_id), elapsed_minutes)
     weekly_repo.increment_session_count(uuid.UUID(user_id), completed=True)
 

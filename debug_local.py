@@ -22,6 +22,7 @@ load_dotenv("debug.env")
 os.environ["DATABASE_HOST"] = "localhost"  # Connect to Docker database
 os.environ["DATABASE_USER"] = os.getenv("POSTGRES_USER", "postgres")
 os.environ["DATABASE_PASSWORD"] = os.getenv("POSTGRES_PASSWORD", "password")
+os.environ["DATABASE_NAME"] = "postgres"
 
 # Set environment variables for Alembic migrations
 os.environ["POSTGRES_HOST"] = "localhost"
